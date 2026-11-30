@@ -3763,3 +3763,44 @@ html.a11y :is(a, button, input, select, textarea, [tabindex]):focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   SKÄRPA & LAYOUT (hård regel): skarpare text, 100dvh-start, rena scrollbars
+   ========================================================================== */
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+body {
+  min-height: 100dvh; /* startar alltid i max höjd-läge oavsett skärm */
+}
+img,
+svg {
+  max-width: 100%;
+}
+/* Skärper ikoner & bilder (undviker grumling vid skalning i blink-baserade webbläsare) */
+img[src$=".svg"],
+svg[class*="icon"] {
+  image-rendering: -webkit-optimize-contrast;
+}
+/* Tunna, diskreta scrollbars (mindre scroll-upplevelse, mer innehåll synligt) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(249, 115, 22, 0.45) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(249, 115, 22, 0.45);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* Typsnitt renderas alltid som vektorer på HiDPI/Retina (ingen grumlig bitmap) */
+h1, h2, h3, .bsw-section-title {
+  font-synthesis: none;
+}

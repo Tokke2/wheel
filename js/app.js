@@ -2336,9 +2336,75 @@
     }
   }
 
+  // -------------------------------------------------------------------------
+  // 13B. AUTO-UPPDATERING (hård regel): kollar nya versioner automatiskt
+  //      - varje natt kl. 00:00 (om uppdatering finns installeras den)
+  //      - automatisk omstart: sidan laddas om så fort ny version tagit över
+  // -------------------------------------------------------------------------
+  function initAutoUpdater() {
+    if (!("serviceWorker" in navigator)) return;
+
+    // 1. AUTOMATISK OMSTART: när en ny service worker tagit över kontrollen
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (reloading) return;
+      reloading = true;
+      try {
+        sessionStorage.setItem("bsw_auto_updated", "1");
+      } catch (_e) {}
+      location.reload();
+    });
+
+    // Visa en kort notis efter omstarten ("Uppdaterad till senaste versionen")
+    try {
+      if (sessionStorage.getItem("bsw_auto_updated") === "1") {
+        sessionStorage.removeItem("bsw_auto_updated");
+        window.setTimeout(() => {
+          const t = document.createElement("div");
+          t.textContent = "✓ Appen uppdaterad till senaste versionen";
+          t.setAttribute("role", "status");
+          t.style.cssText =
+            "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;" +
+            "background:#0e1018;color:#fbbf24;border:1px solid #f97316;padding:10px 18px;" +
+            "border-radius:8px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.5);";
+          document.body && document.body.appendChild(t);
+          window.setTimeout(() => t.remove(), 4000);
+        }, 800);
+      }
+    } catch (_e) {}
+
+    // 2. DAGLIG AUTOUppdatering kl. 00:00: schemalagd kontroll av ny version varje midnatt
+    const scheduleMidnight = () => {
+      const now = new Date();
+      const next = new Date(now);
+      next.setHours(24, 0, 30, 0); // 00:00:30 (efter dagsbyte)
+      return next.getTime() - now.getTime();
+    };
+    const runMidnightCheck = () => {
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        if (reg) {
+          // update() hittar ny SW om en finns -> install (skipWaiting) -> controllerchange -> omstart
+          reg.update().catch(() => {});
+        }
+      });
+      window.setTimeout(runMidnightCheck, scheduleMidnight());
+    };
+    window.setTimeout(runMidnightCheck, scheduleMidnight());
+
+    // 3. Extra säkerhet: kolla även när användaren återvänder till appen
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        navigator.serviceWorker.getRegistration().then((reg) => {
+          if (reg) reg.update().catch(() => {});
+        });
+      }
+    });
+  }
+
   async function initMobileOnlyPwa() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
+      initAutoUpdater();
     }
 
     const banner = document.getElementById("bsw-mobile-pwa-banner");

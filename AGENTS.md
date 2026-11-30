@@ -20,7 +20,7 @@
 - Allt levereras direkt som commits + push på arbetsbranchen.
 
 ### R3 — GitHub Pages alltid uppdaterad (REQ-K4) — endast Pages, inga Releases
-- Distribution sker **endast via GitHub Pages** (bygger från arbetsbranchen). **Inga GitHub Releases skapas** — samtliga releaser togs bort 2026-11-26 per användarens beslut (regeln "release + Latest" är ersatt av denna).
+- Distribution: **GitHub Pages** bygger från arbetsbranchen vid varje push **OCH** en **GitHub Release skapas/uppdateras vid varje kodförändring** (tagg mot arbetsbranchen, alltid **markeras som Latest**). Appens updater **jämför filer** före utbyte (aldrig blind överskrivning).
 - **Varje kodförändring** i appen ska direkt innebära:
   1. Push till arbetsbranchen → Pages byggs om **automatiskt** och publicerar det nya.
   2. Appens versions-/uppdateringsmarkör bumpas så att appen **jämför filer** via updater och hämtar det nya (i Backstage Wheels: `CACHE_NAME` i `sw.js`, t.ex. `v24 → v25`) samt `version` i `package.json`.
@@ -154,4 +154,5 @@ Varje kodförändring ska omedelbart publiceras via **GitHub Pages** (bygg från
 | 2026-11-26 | Användarbeslut: **endast GitHub Pages** som distribution — samtliga GitHub Releases borttagna; R3/REQ-K4 skrivits om till Pages-krav. |
 | 2026-11-27 | Användarbeslut: **release v1.0.22 skapad** (webbhotell-paketet, tagg mot arbetsbranchen, Latest) — Pages fortsätter bygga vid varje push. Release-assets kan ej laddas upp från utvecklingsmiljön (uploads.github.com blockerad) → ZIP:en committed till branchen med direktnedladdningslänk i releasen. |
 | 2026-11-26 | 100% JavaScript: all python/PIL/ffmpeg borttagen (sharp + npm-qrcode). Nytt: mörkt/ljust läge i panelen (#1, följer systemet), nyhetsbrev med dubbel opt-in + bekräftelsesida (#2), återkommande bokningar "⧉ +1 år" (#6), tillgänglighetsläge WCAG på web + panel (#9), snabbguide i panelen med ?-hjälp på fält (#10). |
+| 2026-11-30 | Användarbeslut (hård regelpaket): **endast EN branch får finnas** — main raderad, allt arbete mot arbetsbranchen även efter chattbyte; **Release VID VARJE kodförändring + Latest** (återinförd tillsammans med Pages-build); **autoupdatering 00:00 varje dag** (kollar ny version vid midnatt) + **automatisk omstart/start efter alla updateringar** (PWA laddar om när ny SW tagit över); kolumnsortering gäller endast appar med tabeller (BW har inga just nu); profil-underflik gäller endast appar med profiler (BW har inga); TTK-projektskapare-rutan gäller ej BW. |
 | 2026-11-27 | Release v1.0.22 skapad per användarens begäran (Pages-only-regeln justerad: Pages bygger fortfarande vid varje push; release skapades för webbhotell-paketet). |
