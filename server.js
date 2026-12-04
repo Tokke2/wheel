@@ -391,6 +391,26 @@ function checkRateLimit(ip) {
   return { blocked: false };
 }
 
+// Spam-skydd för publika POST-endpoints: max 8 anrop/minut per IP (i minnet, R11)
+const publicPostRateMap = new Map();
+function publicPostAllowed(req) {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const rec = publicPostRateMap.get(ip);
+  if (!rec || now - rec.firstAt > 60000) {
+    publicPostRateMap.set(ip, { firstAt: now, count: 1 });
+    // Städa äldre poster (minneshantering)
+    if (publicPostRateMap.size > 500) {
+      for (const [k, v] of publicPostRateMap) {
+        if (now - v.firstAt > 60000) publicPostRateMap.delete(k);
+      }
+    }
+    return true;
+  }
+  rec.count += 1;
+  return rec.count <= 8;
+}
+
 function recordFailedAttempt(ip, reason) {
   const now = Date.now();
   const rec = loginRateMap.get(ip) || { count: 0, firstAt: now };
@@ -1441,10 +1461,27 @@ async function collectSystemHealth() {
   };
 }
 
-function setSecurityHeaders(res, isNoIndex = false) {
+// Enkel-variant (utan req) för JSON-svar: säkerhetsrubriker som inte behöver requesten
+function setSecurityHeadersNoReq(res, isNoIndex = false) {
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (isNoIndex) res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+}
+
+function setSecurityHeaders(req, res, isNoIndex = false, mime = "") {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  // HSTS endast när trafiken är HTTPS (harmfullös på http/localhost)
+  if (String(req.headers["x-forwarded-proto"] || "").includes("https") || req.socket.encrypted) {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  // CSP för HTML: begränsar externa källor (fonter tillåts, inline behövs för temaskript)
+  if (String(mime).includes("text/html")) {
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self' https://*.e2b.app"
+    );
+  }
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   if (isNoIndex) {
     res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
@@ -1452,7 +1489,7 @@ function setSecurityHeaders(res, isNoIndex = false) {
 }
 
 function sendJson(res, status, obj, isNoIndex = false) {
-  setSecurityHeaders(res, isNoIndex);
+  setSecurityHeadersNoReq(res, isNoIndex);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store"
@@ -1673,7 +1710,7 @@ const server = http.createServer(async (req, res) => {
   // 2. Blockera vanliga gissade admin-adresser (/admin, /admin.html, /wp-admin, /wp-login.php)
   if (["/admin", "/admin/", "/admin.html", "/wp-admin", "/wp-admin/", "/wp-login.php"].includes(pathname.toLowerCase())) {
     writeDebugLog("SECURITY", "HONEYPOT_404", `Avvisade skanning mot standardadress ${pathname}`, { ip: getClientIp(req) });
-    setSecurityHeaders(res, true);
+    setSecurityHeaders(req, res, true);
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("404 Not Found");
     return;
@@ -1690,7 +1727,7 @@ const server = http.createServer(async (req, res) => {
   ) {
     const adminHtmlPath = path.join(ROOT, "bw-admin.html");
     if (fs.existsSync(adminHtmlPath)) {
-      setSecurityHeaders(res, true);
+      setSecurityHeaders(req, res, true);
       res.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store"
@@ -1753,7 +1790,7 @@ const server = http.createServer(async (req, res) => {
     const localItems = loadJson(CALENDAR_FILE, []);
     const gcalItems = await getGoogleCalendarItems(false);
     const icsBody = generateOutboundIcs([...localItems, ...gcalItems]);
-    setSecurityHeaders(res, false);
+    setSecurityHeaders(req, res, false);
     res.writeHead(200, {
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": 'inline; filename="backstage-wheels-kalender.ics"',
@@ -1840,6 +1877,10 @@ const server = http.createServer(async (req, res) => {
   // 6C. E-POSTPRENUMERATION FÖR BESÖKARE (NYA INLÄGG, KAMPANJER & FESTIVALFÖRSLAG)
   if (pathname === "/api/subscribe") {
     const action = urlObj.searchParams.get("action") || "";
+    if (req.method === "POST" && !publicPostAllowed(req)) {
+      sendJson(res, 429, { ok: false, error: "För många anrop — vänta en minut och försök igen." });
+      return;
+    }
 
     if (req.method === "GET" && action === "confirm") {
       const token = String(urlObj.searchParams.get("token") || "").trim();
@@ -1854,7 +1895,7 @@ const server = http.createServer(async (req, res) => {
         writeDebugLog("INFO", "SUBSCRIBER", `E-post bekräftad (dubbel opt-in): ${found.email}`);
         confirmed = true;
       }
-      setSecurityHeaders(res, true);
+      setSecurityHeaders(req, res, true);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(`<!DOCTYPE html><html lang="sv"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${confirmed ? "Bekräftad" : "Ogiltig länk"} – Backstage Wheels</title></head><body style="background:#090a0f;color:#f8fafc;font-family:sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:20px;"><div style="max-width:480px;background:#151720;border:1px solid #282c3d;padding:32px;border-radius:12px;text-align:center;">${confirmed ? `<h1 style="margin:0 0 12px;font-size:24px;">E-posten är bekräftad ✓</h1><p style="color:#cbd5e1;line-height:1.6;">Tack! Du får nu våra nya inlägg, kampanjerbjudanden och festivalförslag till din inkorg.</p>` : `<h1 style="margin:0 0 12px;font-size:24px;">Ogiltig länk</h1><p style="color:#cbd5e1;line-height:1.6;">Bekräftelselänken är fel eller redan använd. Anmäl dig gärna igen på hemsidan.</p>`}<a href="/" style="display:inline-block;margin-top:16px;padding:12px 22px;background:#f97316;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Tillbaka till hemsidan</a></div></body></html>`);
       return;
@@ -1869,7 +1910,7 @@ const server = http.createServer(async (req, res) => {
         found.unsubscribedAt = formatSvDate(Date.now());
         saveJson(SUBSCRIBERS_FILE, subs);
       }
-      setSecurityHeaders(res, true);
+      setSecurityHeaders(req, res, true);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(`<!DOCTYPE html><html lang="sv"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Avregistrerad – Backstage Wheels</title></head><body style="background:#090a0f;color:#f8fafc;font-family:sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:20px;"><div style="max-width:480px;background:#151720;border:1px solid #282c3d;padding:32px;border-radius:12px;text-align:center;"><h1 style="margin:0 0 12px;font-size:24px;">Du är nu avregistrerad ✓</h1><p style="color:#cbd5e1;line-height:1.6;">Din e-postadress har tagits bort från framtida utskick från Backstage Wheels.</p><a href="/" style="display:inline-block;margin-top:16px;padding:12px 22px;background:#f97316;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">Tillbaka till hemsidan</a></div></body></html>`);
       return;
@@ -1916,6 +1957,10 @@ const server = http.createServer(async (req, res) => {
 
   // 6D. MERCH-BESTÄLLNINGAR FRÅN MERCH-FLIKEN
   if (req.method === "POST" && pathname === "/api/merch-order") {
+    if (!publicPostAllowed(req)) {
+      sendJson(res, 429, { ok: false, error: "För många anrop — vänta en minut och försök igen." });
+      return;
+    }
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
@@ -2149,7 +2194,15 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const chunks = [];
-      req.on("data", (c) => chunks.push(c));
+      let uploadBytes = 0;
+      req.on("data", (c) => {
+        uploadBytes += c.length;
+        if (uploadBytes > 25 * 1024 * 1024) {
+          req.destroy(); // säkerhet: max 25 MB per uppladdning
+          return;
+        }
+        chunks.push(c);
+      });
       req.on("end", async () => {
         const buffer = Buffer.concat(chunks);
         const parts = parseMultipart(buffer, boundaryMatch[1]);
@@ -2952,6 +3005,10 @@ const server = http.createServer(async (req, res) => {
 
   // 8. OFFERT-API
   if (req.method === "POST" && pathname === "/api/offert") {
+    if (!publicPostAllowed(req)) {
+      sendJson(res, 429, { ok: false, error: "För många anrop — vänta en minut och försök igen." });
+      return;
+    }
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
@@ -3108,7 +3165,7 @@ const server = http.createServer(async (req, res) => {
     const ext = path.extname(resolved).toLowerCase();
     const mime = MIME_TYPES[ext] || "application/octet-stream";
     const stat = fs.statSync(resolved);
-    setSecurityHeaders(res, resolved.endsWith("bw-admin.html"));
+    setSecurityHeaders(req, res, resolved.endsWith("bw-admin.html"), mime);
 
     if (VIDEO_EXT_REGEX.test(ext) && req.headers.range) {
       const parts = req.headers.range.replace(/bytes=/, "").split("-");

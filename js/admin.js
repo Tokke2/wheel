@@ -3680,6 +3680,23 @@
       if (!localStorage.getItem(GUIDE_SEEN_KEY)) openAdminGuide(false);
     } catch (_e) {}
 
+    // --- SÄKERHET: automatisk utloggning efter 30 minuters inaktivitet ---
+    // (sessionstoken på servern lever max 12 h; panelen loggar ut tidigare vid inaktivitet)
+    const ACTIVITY_LIMIT_MS = 30 * 60 * 1000;
+    let lastActivity = Date.now();
+    ["click", "keydown", "mousemove", "touchstart"].forEach((evt) =>
+      document.addEventListener(evt, () => { lastActivity = Date.now(); }, { passive: true })
+    );
+    window.setInterval(() => {
+      if (state.authenticated && Date.now() - lastActivity > ACTIVITY_LIMIT_MS) {
+        state.token = "";
+        state.authenticated = false;
+        safeClearToken();
+        state.toast = { msg: "Du loggades ut automatiskt (30 min inaktivitet) — av säkerhetsskäl.", isError: false };
+        render();
+      }
+    }, 60000);
+
     // --- INLÄGG & INFOGA BILDER/VIDEO ---
     const postUploadInp = document.getElementById("adm-post-media-upload");
     if (postUploadInp) {
