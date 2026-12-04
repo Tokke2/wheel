@@ -2401,6 +2401,52 @@
     });
   }
 
+  // -------------------------------------------------------------------------
+  // 13C. SJÄLVÄKANDE LÄGE: fel rapporteras till felloggen + automatisk läkning
+  //      (hård regel: appen läker sig själv — rensar cache & startar om vid
+  //      upprepade fel, max en gång per session så det aldrig loopar)
+  // -------------------------------------------------------------------------
+  function initSelfHealing() {
+    const errors = [];
+    const reportToServer = (level, category, message, details) => {
+      try {
+        fetch("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Requested-With": "BSW-Admin" },
+          body: JSON.stringify({ action: "log_event", level, category, message, details })
+        }).catch(() => {});
+      } catch (_e) {}
+    };
+
+    const recordError = (message, details) => {
+      const now = Date.now();
+      errors.push(now);
+      // Endast fel från den senaste minuten räknas
+      while (errors.length && now - errors[0] > 60000) errors.shift();
+      if (errors.length === 1) {
+        reportToServer("ERROR", "CLIENT", String(message).slice(0, 200), details);
+      }
+      // SJÄLVÄKANDE: 3+ fel på en minut -> rensa cache & ladda om (1 gång/session)
+      if (errors.length >= 3 && !sessionStorage.getItem("bsw_selfhealed")) {
+        sessionStorage.setItem("bsw_selfhealed", "1");
+        reportToServer("INFO", "SELF-HEAL", "Automatisk läkning: rensar cache och startar om appen", { recentErrors: errors.length });
+        if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage("SELF_HEAL_CLEAR_CACHE");
+          window.setTimeout(() => location.reload(), 600);
+        } else {
+          location.reload();
+        }
+      }
+    };
+
+    window.addEventListener("error", (e) => {
+      recordError(e && e.message, { file: e && e.filename, line: e && e.lineno });
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      recordError(String((e && e.reason && e.reason.message) || e && e.reason || "Löfte avvisat"), { kind: "unhandledrejection" });
+    });
+  }
+
   async function initMobileOnlyPwa() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -2517,6 +2563,7 @@
   document.addEventListener("DOMContentLoaded", async () => {
     initThemeToggle();
     initAccessibilityToggle();
+    initSelfHealing();
     initOwnerShortcut();
     await loadLiveSettingsAndPosts();
     applyBrandingAndContacts();

@@ -731,6 +731,110 @@ async function buildGalleryAndFoldersCache() {
   return { items, folders: foldersSummary, savedPercent };
 }
 
+// ============================================================================
+// SJÄLVÄKANDE MOTOR (SELF-HEALING) — reparerar vanliga fel automatiskt
+// ============================================================================
+const HEAL_DIRS = [
+  DATA_DIR, LOG_DIR, LOG_ARCHIVE_DIR, CACHE_DIR, GALLERY_DIR, GASTFOTO_PENDING_DIR,
+  path.join(ROOT, "bilder", "logo"),
+  path.join(ROOT, "bilder", "inlagg"),
+  path.join(ROOT, "bilder", "merch"),
+  path.join(ROOT, "bilder", "bilar"),
+  path.join(ROOT, "bilder", "galleri", "gastfoton")
+];
+
+// Reparerar en trasig JSON-fil: den trasiga versionen arkiveras som .corrupt-<tid>
+// och en ren struktur skrivs i stället — appen fortsätter fungera (självläkande).
+function repairJsonFile(file, fallback, actions) {
+  try {
+    if (!fs.existsSync(file)) return;
+    const raw = fs.readFileSync(file, "utf8");
+    JSON.parse(raw);
+  } catch (_broken) {
+    const backup = `${file}.corrupt-${Date.now()}`;
+    try {
+      fs.renameSync(file, backup);
+      saveJson(file, fallback);
+      actions.push(`reparerade ${path.basename(file)} (trasig JSON arkiverad som ${path.basename(backup)})`);
+    } catch (_e) {}
+  }
+}
+
+function selfHeal() {
+  const actions = [];
+  try {
+    // 1. Skapa saknade mappar (uppladdningar/loggar slutar aldrig fungera)
+    for (const d of HEAL_DIRS) {
+      if (!fs.existsSync(d)) {
+        fs.mkdirSync(d, { recursive: true });
+        actions.push(`skapade saknad mapp ${path.relative(ROOT, d)}`);
+      }
+    }
+    // 2. Reparera trasiga JSON-filer (kraschar aldrig API:et igen)
+    repairJsonFile(SETTINGS_FILE, {}, actions);
+    repairJsonFile(AUTH_FILE, null, actions); // trasig auth -> lösenordsflödet startar om säkert
+    repairJsonFile(FOLDERS_META_FILE, [], actions);
+    repairJsonFile(PRINT_SVG_META_FILE, [], actions);
+    repairJsonFile(CALENDAR_FILE, [], actions);
+    repairJsonFile(SUBSCRIBERS_FILE, [], actions);
+    repairJsonFile(QUOTES_FILE, [], actions);
+    repairJsonFile(MERCH_ORDERS_FILE, [], actions);
+    repairJsonFile(GASTFOTO_META_FILE, [], actions);
+    // 3. Trimma loggar som växt för stort (minne + disk)
+    try {
+      logLoadState();
+      if (logMemory.applog && logMemory.applog.length > APPLOG_MAX) {
+        logMemory.applog.length = APPLOG_MAX;
+        actions.push("trimmade apploggen till max");
+      }
+      if (logMemory.fellog && logMemory.fellog.length > FELLOG_MAX) {
+        logMemory.fellog.length = FELLOG_MAX;
+        actions.push("trimmade felloggen till max");
+      }
+    } catch (_e) {}
+  } catch (err) {
+    writeDebugLog("ERROR", "SELF-HEAL", "Sjävläkning misslyckades delvis", { error: String(err && err.message || err) });
+    return;
+  }
+  if (actions.length) {
+    writeDebugLog("INFO", "SELF-HEAL", `Sjävläkande utfört: ${actions.join(" · ")}`);
+    console.log("[SELF-HEAL]", actions.join(" · "));
+  }
+}
+
+// Sjävläkning: vid start + var 15:e minut
+selfHeal();
+setInterval(selfHeal, 15 * 60 * 1000);
+
+// ============================================================================
+// KRASH-STABILITET — servern stannar ALDRIG upp på grund av ett enskilt fel
+// ============================================================================
+process.on("uncaughtException", (err) => {
+  try {
+    writeDebugLog("ERROR", "CRASH", "Ohanterat serverfel fångat (servern fortsätter)", { error: String(err && err.message || err).slice(0, 300) });
+  } catch (_e) {}
+  console.error("[FÅNGAT FEL]", err && err.message);
+});
+process.on("unhandledRejection", (reason) => {
+  try {
+    writeDebugLog("ERROR", "CRASH", "Ohanterat löfte-fel fångat (servern fortsätter)", { error: String(reason && reason.message || reason).slice(0, 300) });
+  } catch (_e) {}
+  console.error("[FÅNGAT LÖFTE-FEL]", reason);
+});
+
+// Stäng av snyggt: loggarna sparas alltid (ingen data förloras vid omstart)
+function gracefulShutdown(signal) {
+  try {
+    logLoadState();
+    saveJson(APPLOG_FILE, logMemory.applog || []);
+    saveJson(FELLOG_FILE, logMemory.fellog || []);
+    console.log(`[STÄNGNING] ${signal} — loggar sparade, hej då!`);
+  } catch (_e) {}
+  process.exit(0);
+}
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+
 // ----------------------------------------------------------------------------
 // QR-KOD GENERATOR
 // ----------------------------------------------------------------------------
@@ -1339,6 +1443,8 @@ async function collectSystemHealth() {
 
 function setSecurityHeaders(res, isNoIndex = false) {
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   if (isNoIndex) {
     res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
@@ -2987,6 +3093,12 @@ const server = http.createServer(async (req, res) => {
   let filePath = pathname === "/" ? "/index.html" : pathname;
   const resolved = path.normalize(path.join(ROOT, filePath));
   if (!resolved.startsWith(ROOT)) {
+    res.writeHead(403);
+    res.end("Forbidden");
+    return;
+  }
+  // Säkerhet: dolda filer (dotfiles, .git etc.) serveras aldrig
+  if (filePath.split("/").some((seg) => seg.startsWith(".") && seg !== ".")) {
     res.writeHead(403);
     res.end("Forbidden");
     return;
