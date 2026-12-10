@@ -115,7 +115,11 @@ function loadJson(file, fallback) {
 
 function saveJson(file, obj) {
   ensureDirs();
-  fs.writeFileSync(file, JSON.stringify(obj, null, 2), "utf8");
+  // ATOMISK skrivning: skriv till temp-fil, byt namn i ett steg.
+  // Vid strömavbrott/krasch finns alltid en HEL fil (inga halvskrivna JSON!)
+  const tmp = `${file}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2), "utf8");
+  fs.renameSync(tmp, file);
 }
 
 // ----------------------------------------------------------------------------
@@ -800,6 +804,20 @@ function selfHeal() {
     repairJsonFile(QUOTES_FILE, [], actions);
     repairJsonFile(MERCH_ORDERS_FILE, [], actions);
     repairJsonFile(GASTFOTO_META_FILE, [], actions);
+    // 2b. Städa gamla .tmp-filer (om en process dog mitt i en atomisk skrivning)
+    try {
+      const nowMs = Date.now();
+      for (const base of [DATA_DIR, LOG_DIR]) {
+        for (const f of fs.readdirSync(base)) {
+          if (f.includes(".tmp-")) {
+            const p2 = path.join(base, f);
+            try {
+              if (nowMs - fs.statSync(p2).mtimeMs > 3600000) fs.unlinkSync(p2);
+            } catch (_e) {}
+          }
+        }
+      }
+    } catch (_e) {}
     // 3. Trimma loggar som växt för stort (minne + disk)
     try {
       logLoadState();
@@ -825,6 +843,59 @@ function selfHeal() {
 // Sjävläkning: vid start + var 15:e minut
 selfHeal();
 setInterval(selfHeal, 15 * 60 * 1000);
+
+// ============================================================================
+// DAGLIG SÄKERHETSKOPIERING (00:00) — data/backups/<datum>/, raderas efter 7 dagar
+// ============================================================================
+const BACKUP_DIR = path.join(DATA_DIR, "backups");
+
+function runDailyBackup() {
+  try {
+    ensureDirs();
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const dayKey = formatSvDate(Date.now()).slice(0, 10); // endast datum YYYY-MM-DD
+    const dayDir = path.join(BACKUP_DIR, dayKey);
+    if (fs.existsSync(dayDir)) return; // redan körd idag — körs igen automatiskt nästa dygn
+    fs.mkdirSync(dayDir, { recursive: true });
+
+    // Flusha loggminnet först så backupen är komplett
+    try {
+      logLoadState();
+      saveJson(APPLOG_FILE, logMemory.applog || []);
+      saveJson(FELLOG_FILE, logMemory.fellog || []);
+    } catch (_e) {}
+
+    const files = [
+      SETTINGS_FILE, AUTH_FILE, FOLDERS_META_FILE, PRINT_SVG_META_FILE,
+      CALENDAR_FILE, SUBSCRIBERS_FILE, QUOTES_FILE, MERCH_ORDERS_FILE,
+      GASTFOTO_META_FILE, APPLOG_FILE, FELLOG_FILE
+    ];
+    let copied = 0;
+    for (const f of files) {
+      if (fs.existsSync(f)) {
+        fs.copyFileSync(f, path.join(dayDir, path.basename(f)));
+        copied += 1;
+      }
+    }
+    // Hård regel: gamla backupar raderas efter 7 dagar
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    let removed = 0;
+    for (const d of fs.readdirSync(BACKUP_DIR)) {
+      const t = Date.parse(d);
+      if (Number.isFinite(t) && t < cutoff) {
+        fs.rmSync(path.join(BACKUP_DIR, d), { recursive: true, force: true });
+        removed += 1;
+      }
+    }
+    writeDebugLog("INFO", "BACKUP", `Daglig säkerhetskopiering klar: ${copied} filer till data/backups/${dayKey}${removed ? ` (${removed} gamla raderade)` : ""}`);
+    console.log(`[BACKUP] ${copied} filer -> data/backups/${dayKey}`);
+  } catch (err) {
+    writeDebugLog("WARN", "BACKUP", "Daglig säkerhetskopiering misslyckades", { error: String(err && err.message || err).slice(0, 150) });
+  }
+}
+
+runDailyBackup(); // vid start (en gång per dygn)
+setInterval(runDailyBackup, 60 * 60 * 1000); // timkontroll — körs automatiskt vid dagsbyte (00:00)
 
 // ============================================================================
 // KRASH-STABILITET — servern stannar ALDRIG upp på grund av ett enskilt fel

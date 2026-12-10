@@ -1,1 +1,83 @@
-[]
+[
+  {
+    "id": "13012c09c70d",
+    "ts": "2026-12-10T09:53:19.715Z",
+    "timeSv": "2026-12-10 10:53:19",
+    "level": "INFO",
+    "category": "CALENDAR",
+    "message": "Kalendern uppdaterad (0 poster)",
+    "details": null
+  },
+  {
+    "id": "aa9fc690c5c4",
+    "ts": "2026-12-10T09:53:19.713Z",
+    "timeSv": "2026-12-10 10:53:19",
+    "level": "INFO",
+    "category": "CALENDAR",
+    "message": "Kalendern uppdaterad (1 poster)",
+    "details": null
+  },
+  {
+    "id": "f9303a192ad1",
+    "ts": "2026-12-10T09:53:19.710Z",
+    "timeSv": "2026-12-10 10:53:19",
+    "level": "SECURITY",
+    "category": "PASSWORD_SETUP",
+    "message": "Adminlösenord skapat. Avisering till rl@tadega.com",
+    "details": null
+  },
+  {
+    "id": "aeb09c579294",
+    "ts": "2026-12-10T09:52:34.894Z",
+    "timeSv": "2026-12-10 10:52:34",
+    "level": "INFO",
+    "category": "BOOT",
+    "message": "Backstage Wheels säker server startad (AES-256 valv, Kalender-synk, Evenemangsmappar).",
+    "details": null
+  },
+  {
+    "id": "3c54ea1e7fce",
+    "ts": "2026-12-10T09:52:34.893Z",
+    "timeSv": "2026-12-10 10:52:34",
+    "level": "INFO",
+    "category": "BACKUP",
+    "message": "Daglig säkerhetskopiering klar: 4 filer till data/backups/2026-12-10",
+    "details": null
+  },
+  {
+    "id": "570e1158c0f9",
+    "ts": "2026-12-10T09:52:12.842Z",
+    "timeSv": "2026-12-10 10:52:12",
+    "level": "WARN",
+    "category": "GALLERY_SCAN",
+    "message": "sharp (JS-bildoptimering) saknas — galleriet skannas med originalfiler",
+    "details": null
+  },
+  {
+    "id": "d1cf29f76a78",
+    "ts": "2026-12-10T09:52:12.827Z",
+    "timeSv": "2026-12-10 10:52:12",
+    "level": "INFO",
+    "category": "BOOT",
+    "message": "Backstage Wheels säker server startad (AES-256 valv, Kalender-synk, Evenemangsmappar).",
+    "details": null
+  },
+  {
+    "id": "1e1685b45e4f",
+    "ts": "2026-12-10T09:52:12.826Z",
+    "timeSv": "2026-12-10 10:52:12",
+    "level": "INFO",
+    "category": "BACKUP",
+    "message": "Daglig säkerhetskopiering klar: 4 filer till data/backups/2026-12-10 10:52:12",
+    "details": null
+  },
+  {
+    "id": "e66b13e1c56b",
+    "ts": "2026-12-10T09:52:12.767Z",
+    "timeSv": "2026-12-10 10:52:12",
+    "level": "INFO",
+    "category": "SELF-HEAL",
+    "message": "Sjävläkande utfört: skapade saknad mapp data/logs/arkiv · skapade saknad mapp data/gastfoto-pending · skapade saknad mapp bilder/logo · skapade saknad mapp bilder/inlagg · skapade saknad mapp bilder/galleri/gastfoton",
+    "details": null
+  }
+]

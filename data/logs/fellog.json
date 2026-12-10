@@ -1,1 +1,15 @@
-[]
+[
+  {
+    "key": "6486000aa7ee",
+    "id": "f9303a192ad1",
+    "level": "SECURITY",
+    "category": "PASSWORD_SETUP",
+    "message": "Adminlösenord skapat. Avisering till rl@tadega.com",
+    "details": null,
+    "count": 1,
+    "firstSeenTs": "2026-12-10T09:53:19.710Z",
+    "firstSeenTimeSv": "2026-12-10 10:53:19",
+    "lastSeenTs": "2026-12-10T09:53:19.710Z",
+    "lastSeenTimeSv": "2026-12-10 10:53:19"
+  }
+]
