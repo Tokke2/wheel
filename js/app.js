@@ -7,6 +7,105 @@
 (function () {
   "use strict";
 
+  // ============================================================================
+  // SPRÅK (#18): SV (original) / EN / DE — flaggknappar i headern + data-i18n
+  // ============================================================================
+  const BSW_I18N_DICT = {
+    en: {
+      nav_start: "Start", nav_bilar: "Our cars & Prices", nav_kalender: "Calendar", nav_inlagg: "Posts",
+      nav_galleri: "Gallery", nav_merch: "Merch", nav_kontakt: "Contact", nav_offert: "Get a quote",
+      hero_kicker: "@BACKSTAGEWHEELS · SWEDEN'S MIGHTIEST LIMO",
+      hero_title: '10 METERS OF PURE <span class="text-fire">ROCK</span> &amp; <span class="text-ice">VIP FEELING</span> ON THE ROAD',
+      hero_lead: 'Forget ordinary boring transport. With Backstage Wheels you roll up in a ten-metre-long custom work of art for up to 16 passengers, packed with heavy bass, a lit VIP bar and true backstage attitude — from <strong>under 490 SEK per person</strong> when you fill the car!',
+      hero_btn1: "Get a driving quote", hero_btn2: "See available slots in the calendar", hero_btn3: "Our cars &amp; prices",
+      sec_backstage: "ALL THE WAY IN BACKSTAGE", sec_backstage_t: "MORE THAN A RIDE – IT'S THE HEADLINE ACT OF THE NIGHT",
+      sec_dela: "SHARE THE EXPERIENCE · UP TO 16 SEATS", sec_dela_t: "RIDE LIKE ROCKSTARS – FROM UNDER 490 SEK PER PERSON!",
+      sec_pass: "THE EVENING'S 3 SLOTS · EASY BOOKING", sec_pass_t: "CHOOSE THE EVENING SLOT THAT FITS YOUR NIGHT BEST",
+      sec_priser_t: "PRICES, FULL DAY, SPONSOR EVENTS &amp; OKTOBERFEST", sec_b2b_t: "B2B ADVERTISING, MUSIC VIDEOS &amp; STUDENT COMMITTEES",
+      sec_cities_t: "RENT HUMMER LIMOUSINE – OUR 5 KEY AREAS", sec_news_t: "DON'T MISS NEW POSTS, MERCH DROPS OR CAMPAIGNS!",
+      sec_gal_t: "MOMENTS FROM THE ROADS &amp; BACKSTAGE", sec_faq_t: "GOOD TO KNOW BEFORE BOOKING",
+      sec_events_t: "UPCOMING EVENTS &amp; SPECIAL TRIPS", sec_rev_t: "WHAT OUR GUESTS SAY",
+      sec_cal: "AVAILABILITY · THE EVENING'S 3 SLOTS · FESTIVALS",
+      off_kicker: "BOOK A RIDE · PRICE INQUIRY", off_title: "REQUEST A DRIVING QUOTE",
+      off_car: "Choose car / setup", off_type: "Type of ride / Event",
+      foot_nav: "Quick links", fl_start: "Start &amp; the evening's 3 slots", fl_bilar: "Our cars &amp; prices", fl_kal: "Booking calendar",
+      fl_inl: "Latest posts", fl_gal: "Gallery", fl_merch: "Merch (Coming soon)", fl_off: "Get a quote", foot_contact: "Contact &amp; social",
+      cal_free: "Available", cal_booked: "Booked", cal_partial: "Slots left", cal_event: "Event", cal_closed: "Closed",
+      cal_detail_free_html: "✅ <strong>All 3 evening slots are free on this date!</strong><br>Weekday: 5 500 SEK/h · Weekend: 7 500 SEK/h · Full day (12 h): 25 000 SEK. Click below to pre-fill the quote form.",
+      cal_booked_html: "🔴 Fully booked date — pick a nearby day or ask about the waiting list!",
+      cal_blocked_html: "🔒 Closed this date (holiday/maintenance) — not bookable. Contact us for alternatives.",
+      call_open: "🟢 We're taking calls right now", call_closed: "🔴 We're not taking calls right now",
+      call_hours_label: "Call times", freeze_html: "🧯 <strong>Booking is temporarily closed.</strong>",
+      quote_frozen: "Booking is temporarily closed — please try later or call us."
+    },
+    de: {
+      nav_start: "Start", nav_bilar: "Unsere Autos & Preise", nav_kalender: "Kalender", nav_inlagg: "Beiträge",
+      nav_galleri: "Galerie", nav_merch: "Merch", nav_kontakt: "Kontakt", nav_offert: "Angebot anfragen",
+      hero_kicker: "@BACKSTAGEWHEELS · SCHWEDENS MÄCHTIGSTE LIMO",
+      hero_title: '10 METER PURER <span class="text-fire">HARDROCK</span> &amp; <span class="text-ice">VIP-GEFÜHL</span> AUF DER STRASSE',
+      hero_lead: 'Vergesst gewöhnlichen langweiligen Transport. Mit Backstage Wheels rollt ihr in einem zehn Meter langen Custom-Kunstwerk ein – für bis zu 16 Passagiere, mit fettem Bass, beleuchteter VIP-Bar und echter Backstage-Attitüde – ab <strong>unter 490 SEK pro Person</strong> bei voller Besetzung!',
+      hero_btn1: "Fahrt anfragen", hero_btn2: "Freie Termine im Kalender", hero_btn3: "Unsere Autos &amp; Preise",
+      sec_backstage: "GANZ HINTEN IM BACKSTAGE", sec_backstage_t: "MEHR ALS EINE FAHRT – DAS HIGHLIGHT DES ABENDS",
+      sec_dela: "ERLEBNIS TEILEN · BIS ZU 16 PLÄTZE", sec_dela_t: "WIE ROCKSTARS FAHREN – AB UNTER 490 SEK PRO PERSON!",
+      sec_pass: "3 ABENDSLOTS · EINFACHE BUCHUNG", sec_pass_t: "WÄHLE DEN ABENDSSLOT, DER ZU EUERER NACHT PASST",
+      sec_priser_t: "PREISE, GANZTAG, SPONSOREVENTS &amp; OKTOBERFEST", sec_b2b_t: "B2B-WERBUNG, MUSIKVIDEOS & STUDENTAUSCHÜSSE",
+      sec_cities_t: "HUMMER-LIMOUSINE MIETEN – UNSERE 5 TOP-GEBIETE", sec_news_t: "VERPASST KEINE BEITRÄGE, MERCH-DROPS ODER AKTIONEN!",
+      sec_gal_t: "BLITZE VON DEN STRASSEN & BACKSTAGE", sec_faq_t: "GUT ZU WISSEN VOR DER BUCHUNG",
+      sec_events_t: "KOMMENDE EVENTS & SPEZIALFAHRTEN", sec_rev_t: "WAS UNSERE GÄSTE SAGEN",
+      sec_cal: "FREIE TERMINE · 3 ABENDSLOTS · FESTIVALS",
+      off_kicker: "FAHRT BUCHEN · PREISANFRAGE", off_title: "FAHRTANFRAGE",
+      off_car: "Auto / Setup wählen", off_type: "Art der Fahrt / Event",
+      foot_nav: "Schnellnavigation", fl_start: "Start &amp; die 3 Abendslots", fl_bilar: "Unsere Autos & Preise", fl_kal: "Buchungskalender",
+      fl_inl: "Neueste Beiträge", fl_gal: "Bildergalerie", fl_merch: "Merch (Kommt bald)", fl_off: "Angebot anfragen", foot_contact: "Kontakt & Social",
+      cal_free: "Frei", cal_booked: "Gebucht", cal_partial: "Plätze frei", cal_event: "Event", cal_closed: "Geschlossen",
+      cal_detail_free_html: "✅ <strong>Alle 3 Abendslots sind an diesem Datum frei!</strong><br>Wochentag: 5 500 SEK/h · Wochenende: 7 500 SEK/h · Ganztägig (12 h): 25 000 SEK. Unten klicken, um das Angebotsformular vorzufüllen.",
+      cal_booked_html: "🔴 Voll gebucht — benachbartes Datum wählen oder auf die Warteliste fragen!",
+      cal_blocked_html: "🔒 An diesem Datum geschlossen (Ferien/Wartung) — nicht buchbar. Kontaktiert uns für Alternativen.",
+      call_open: "🟢 Wir sind jetzt telefonisch erreichbar", call_closed: "🔴 Gerade nicht erreichbar",
+      call_hours_label: "Telefonzeiten", freeze_html: "🧯 <strong>Die Buchung ist vorübergehend geschlossen.</strong>",
+      quote_frozen: "Die Buchung ist vorübergehend geschlossen — bitte später versuchen oder anrufen."
+    }
+  };
+  const BSW_I18N = {
+    lang: "sv",
+    t(key, fallback) {
+      if (this.lang !== "sv") {
+        const dict = BSW_I18N_DICT[this.lang];
+        if (dict && dict[key]) return dict[key];
+      }
+      return fallback;
+    },
+    apply() {
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        const val = this.t(key, el.textContent);
+        if (val) el.textContent = val;
+      });
+      document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+        const key = el.getAttribute("data-i18n-html");
+        const val = this.t(key, el.innerHTML);
+        if (val) el.innerHTML = val;
+      });
+      document.querySelectorAll(".bsw-lang-btn").forEach((b) => {
+        b.classList.toggle("is-active", b.getAttribute("data-lang") === this.lang);
+      });
+      const calBtn = document.getElementById("bsw-cal-book-date-btn");
+      if (calBtn && !calBtn.hidden) {
+        calBtn.textContent = this.lang === "en" ? "Fill in the quote form with this date →" : this.lang === "de" ? "Angebotsformular mit diesem Datum ausfüllen →" : "Förifyll offertformuläret med detta datum →";
+      }
+    },
+    set(lang) {
+      if (!BSW_I18N_DICT[lang] && lang !== "sv") return;
+      this.lang = lang;
+      try {
+        localStorage.setItem("bsw_lang", lang);
+      } catch (_e) {}
+      this.apply();
+    }
+  };
+  window.BSWI18N = BSW_I18N;
+  const BSW_T = (key, fallback) => BSW_I18N.t(key, fallback);
+
   const VALID_TABS = ["hem", "bilar", "kalender", "inlagg", "galleri", "merch", "kontakt", "offert"];
 
   let currentTab = "hem";
@@ -1385,25 +1484,28 @@
       const isPast = iso < todayIso;
 
       let stateClass = "is-free";
-      let shortTag = "Ledig";
+      let shortTag = BSW_T("cal_free", "Ledig");
 
       if (hits.some((h) => h.availability === "blocked")) {
         stateClass = "is-booked";
-        shortTag = "Stängt";
+        shortTag = BSW_T("cal_closed", "Stängt");
       } else if (hits.some((h) => h.availability === "booked")) {
         stateClass = "is-booked";
-        shortTag = "Bokad";
+        shortTag = BSW_T("cal_booked", "Bokad");
       } else if (hits.some((h) => h.kind === "event")) {
         stateClass = "is-event";
-        shortTag = "Event";
+        shortTag = BSW_T("cal_event", "Event");
       } else if (hits.some((h) => h.availability === "partial")) {
         stateClass = "is-partial";
-        shortTag = "Pass kvar";
+        shortTag = BSW_T("cal_partial", "Pass kvar");
       }
 
       if (isPast) {
         stateClass = "is-past";
         shortTag = "";
+      } else if ((window.BACKSTAGE_CONFIG || {}).bookingFrozen) {
+        stateClass = "is-booked"; // Nödstopp (#16): allt publikt "Stängt"
+        shortTag = BSW_T("cal_closed", "Stängt");
       }
 
       const selectedCls = selectedDateStr === iso ? "is-selected" : "";
@@ -1441,8 +1543,7 @@
 
     if (!hits.length) {
       card.className = "bsw-cal-detail-card is-free";
-      statusText.innerHTML =
-        "<strong>✅ Alla 3 kvällspass är lediga detta datum!</strong><br>Vardag: 5 500 kr/h · Helg: 7 500 kr/h · Heldag (12 h): 25 000 kr. Klicka nedan för att förifylla datumet i offertformuläret.";
+      statusText.innerHTML = BSW_T("cal_detail_free_html", "<strong>✅ Alla 3 kvällspass är lediga detta datum!</strong><br>Vardag: 5 500 kr/h · Helg: 7 500 kr/h · Heldag (12 h): 25 000 kr. Klicka nedan för att förifylla datumet i offertformuläret.");
       bookBtn.hidden = false;
       bookBtn.onclick = () => prefillQuoteAndOpen({ dateStr: iso });
       return;
@@ -1462,13 +1563,13 @@
       )
       .join("");
 
-    if (blockedDay) {
+    if (blockedDay || (window.BACKSTAGE_CONFIG || {}).bookingFrozen) {
       card.className = "bsw-cal-detail-card is-booked";
-      statusText.innerHTML = `<strong>🔒 Stängt detta datum (semester/underhåll)</strong>${detailsHtml}<p style="margin-top:10px;">Datumet är inte bokningsbart — kontakta oss för andra alternativ.</p>`;
-      bookBtn.hidden = true; // ej bokningsbar (#1)
+      statusText.innerHTML = `${window.BACKSTAGE_CONFIG.bookingFrozen ? BSW_T("freeze_html", "🧯 <strong>Bokningen är tillfälligt stängd.</strong>") : `<strong>🔒 ${BSW_T("cal_closed", "Stängt")} ${iso}</strong>`}${detailsHtml}<p style="margin-top:10px;">${window.BACKSTAGE_CONFIG.bookingFrozen ? (window.BSWI18N.lang === "en" ? "Bookings are paused — please try later or call us." : window.BSWI18N.lang === "de" ? "Buchungen sind pausiert — bitte später versuchen oder anrufen." : "Bokningen är pausad — försök senare eller ring oss!") : "Datumet är inte bokningsbart — kontakta oss för andra alternativ."}</p>`;
+      bookBtn.hidden = true; // ej bokningsbar (#1) + nödstopp (#16)
     } else if (fullyBooked) {
       card.className = "bsw-cal-detail-card is-booked";
-      statusText.innerHTML = `<strong>🔴 Fullbokat datum</strong>${detailsHtml}<p style="margin-top:10px;">Välj gärna en närliggande dag eller hör av dig om väntelista!</p>`;
+      statusText.innerHTML = `<strong>🔴 ${BSW_T("cal_booked", "Bokad")}</strong>${detailsHtml}<p style="margin-top:10px;">${BSW_T("cal_booked_html", "🔴 Fullbokat datum — välj en närliggande dag eller hör av dig om väntelista!")}</p>`;
       bookBtn.hidden = false;
       bookBtn.onclick = () => prefillQuoteAndOpen({ dateStr: iso });
     } else {
@@ -2091,6 +2192,11 @@
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      // Nödstopp (#16): publikt låst formulär
+      if ((window.BACKSTAGE_CONFIG || {}).bookingFrozen) {
+        resultBox.innerHTML = `<div style="padding:14px;border-radius:8px;background:rgba(220,38,38,0.12);border:1px solid rgba(220,38,38,0.5);color:var(--text-soft);">🧯 <strong>${BSW_T("quote_frozen", "Bokningen är tillfälligt stängd — försök senare eller ring oss!")}</strong></div>`;
+        return;
+      }
       const fd = new FormData(form);
       const data = Object.fromEntries(fd.entries());
       data.subscribeNewsletter = Boolean(form.subscribeNewsletter && form.subscribeNewsletter.checked);
@@ -2583,13 +2689,79 @@
     }
   }
 
+  function initLanguageSwitcher() {
+    try {
+      const saved = localStorage.getItem("bsw_lang");
+      if (saved && saved !== "sv") BSW_I18N.set(saved);
+    } catch (_e) {}
+    document.querySelectorAll(".bsw-lang-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        BSW_I18N.set(btn.getAttribute("data-lang") || "sv");
+      });
+    });
+    BSW_I18N.apply();
+  }
+
+  // 🟢/🔴 Öppet-stängt-banner (#17) + tider-tabell i kontaktfliken + 🧯 nödstopp-banner (#16)
+  function initStatusBanners() {
+    const cfg = window.BACKSTAGE_CONFIG || {};
+    const callBanner = document.getElementById("bsw-call-status-banner");
+    const freezeBanner = document.getElementById("bsw-freeze-banner");
+
+    const renderCallStatus = () => {
+      if (!callBanner) return;
+      const ch = cfg.callHours || {};
+      const days = Array.isArray(ch.days) ? ch.days : [];
+      const start = Number(ch.start) || 8;
+      const end = Number(ch.end) || 18;
+      const jsDay = new Date().getDay(); // 0=Sön .. 6=Lör
+      const ourDay = jsDay === 0 ? 7 : jsDay;
+      const hourNow = new Date().getHours();
+      const isOpen = days.includes(ourDay) && hourNow >= start && hourNow < end;
+      const dayNamesSv = days.slice().sort().map((d) => ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"][d - 1]).join(", ");
+      const lang = window.BSWI18N.lang;
+      const timeText = `${String(start).padStart(2, "0")}:00–${String(end).padStart(2, "0")}:00`;
+      if (isOpen) {
+        callBanner.hidden = false;
+        callBanner.classList.add("is-open");
+        callBanner.innerHTML = `${BSW_T("call_open", "🟢 Vi tar samtal just nu!")} <span style="opacity:0.85;">· ${timeText}</span>`;
+      } else {
+        callBanner.hidden = false;
+        callBanner.classList.remove("is-open");
+        callBanner.innerHTML = `${BSW_T("call_closed", "🔴 Vi tar ej samtal just nu.")} <span style="opacity:0.85;">${BSW_T("call_hours_label", "Samtalstider")}: ${dayNamesSv || "—"} ${timeText}</span>`;
+      }
+    };
+
+    if (callBanner) {
+      renderCallStatus();
+      setInterval(renderCallStatus, 60 * 1000);
+    }
+    if (cfg.openingHoursText) {
+      const p = document.createElement("p");
+      p.className = "bsw-opening-hours";
+      p.style.cssText = "margin:10px 0 0;color:var(--text-muted);font-size:0.92rem;";
+      p.textContent = `🕐 ${cfg.openingHoursText}`;
+      const contactTab = document.getElementById("tab-kontakt");
+      if (contactTab) {
+        const firstCard = contactTab.querySelector(".bsw-form-card");
+        if (firstCard) firstCard.appendChild(p);
+      }
+    }
+    if (freezeBanner && cfg.bookingFrozen) {
+      freezeBanner.hidden = false;
+      freezeBanner.innerHTML = `🧯 <strong>${BSW_T("freeze_html", "🧯 <strong>Bokningen är tillfälligt stängd.</strong>")}</strong> ${cfg.bookingFrozenReason ? `<span style="opacity:0.85;">${String(cfg.bookingFrozenReason).replace(/</g, "&lt;")}</span>` : ""}`;
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
     initThemeToggle();
     initAccessibilityToggle();
     initSelfHealing();
     initOwnerShortcut();
+    initLanguageSwitcher();
     await loadLiveSettingsAndPosts();
     applyBrandingAndContacts();
+    initStatusBanners();
     renderEveningPasses();
     renderPackages();
     renderB2bSegments();

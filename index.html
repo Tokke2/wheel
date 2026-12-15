@@ -76,6 +76,13 @@
       </a>
 
       <div class="bsw-header-controls">
+        <!-- Språkväljare EN/DE (#18) -->
+        <span class="bsw-lang-switch" id="bsw-lang-switch" role="group" aria-label="Språk / Language / Sprache">
+          <button type="button" class="bsw-lang-btn is-active" data-lang="sv" title="Svenska">🇸🇪</button>
+          <button type="button" class="bsw-lang-btn" data-lang="en" title="English">🇬🇧</button>
+          <button type="button" class="bsw-lang-btn" data-lang="de" title="Deutsch">🇩🇪</button>
+        </span>
+
         <!-- Klickbar telefon direkt i toppen på större skärmar -->
         <span class="bsw-header-phone-wrap bsw-hide-sm" data-cfg-phone></span>
 
@@ -131,30 +138,30 @@
       <div class="bsw-container">
         <nav class="bsw-nav" id="bsw-nav-menu" role="tablist" aria-label="Huvudmeny">
           <button type="button" role="tab" class="bsw-nav-link is-active" data-tab-link="hem" data-tab-target="hem" aria-selected="true">
-            Start
+            <span data-i18n="nav_start">Start</span>
           </button>
           <button type="button" role="tab" class="bsw-nav-link" data-tab-link="bilar" data-tab-target="bilar" aria-selected="false">
-            Våra bilar &amp; Priser
+            <span data-i18n="nav_bilar">Våra bilar &amp; Priser</span>
           </button>
           <button type="button" role="tab" class="bsw-nav-link" data-tab-link="kalender" data-tab-target="kalender" aria-selected="false">
-            Kalender
+            <span data-i18n="nav_kalender">Kalender</span>
           </button>
           <button type="button" role="tab" class="bsw-nav-link" id="bsw-tab-btn-inlagg" data-tab-link="inlagg" data-tab-target="inlagg" aria-selected="false">
-            <span>Inlägg</span>
+            <span data-i18n="nav_inlagg">Inlägg</span>
             <span class="bsw-new-post-pill" id="bsw-new-post-badge" hidden>NYTT</span>
           </button>
           <button type="button" role="tab" class="bsw-nav-link" data-tab-link="galleri" data-tab-target="galleri" aria-selected="false">
-            Bildgalleri
+            <span data-i18n="nav_galleri">Bildgalleri</span>
           </button>
           <button type="button" role="tab" class="bsw-nav-link" data-tab-link="merch" data-tab-target="merch" aria-selected="false">
-            <span>Merch</span>
+            <span data-i18n="nav_merch">Merch</span>
             <span class="bsw-soon-mini-tag" id="bsw-nav-merch-tag">SNART</span>
           </button>
           <button type="button" role="tab" class="bsw-nav-link" data-tab-link="kontakt" data-tab-target="kontakt" aria-selected="false">
-            Kontakt
+            <span data-i18n="nav_kontakt">Kontakt</span>
           </button>
           <button type="button" role="tab" class="bsw-nav-link bsw-nav-cta" data-tab-link="offert" data-tab-target="offert" aria-selected="false">
-            Begär offert
+            <span data-i18n="nav_offert">Begär offert</span>
           </button>
         </nav>
       </div>
@@ -162,6 +169,8 @@
   </header>
 
   <a class="bsw-skip-link" href="#bsw-main-content">Hoppa till innehållet</a>
+  <div id="bsw-call-status-banner" class="bsw-status-banner" hidden></div>
+  <div id="bsw-freeze-banner" class="bsw-status-banner bsw-status-banner--danger" hidden></div>
   <main id="bsw-main-content">
     <!-- ====================================================================
          FLIK 1: START (#hem) — FÖRSTA LAYOUTEN MED ALLA FÖRBÄTTRINGAR
@@ -174,14 +183,14 @@
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
               </svg>
-              @BACKSTAGEWHEELS · SVERIGES MÄKTIGASTE LIMMO
+              <span data-i18n="hero_kicker">@BACKSTAGEWHEELS · SVERIGES MÄKTIGASTE LIMMO</span>
             </span>
 
-            <h1 id="hero-heading" class="bsw-hero-title">
+            <h1 id="hero-heading" class="bsw-hero-title" data-i18n-html="hero_title">
               10 METER REN <span class="text-fire">HÅRDROCK</span> &amp; <span class="text-ice">VIP-KÄNSLA</span> PÅ VÄGEN
             </h1>
 
-            <p class="bsw-hero-lead">
+            <p class="bsw-hero-lead" data-i18n-html="hero_lead">
               Glöm vanliga tråkiga transporter. Med Backstage Wheels rullar ni in i ett tio meter långt
               custom-konstverk för upp till 16 passagerare, fyllt med tung bas, upplyst VIP-bar och äkta
               backstage-attityd – från <strong>under 490 kr per person</strong> när ni fyller bilen!
@@ -189,17 +198,17 @@
 
             <div class="bsw-hero-actions">
               <button type="button" class="bsw-btn bsw-btn-primary" data-tab-target="offert">
-                <span>Begär offert för körning</span>
+                <span data-i18n="hero_btn1">Begär offert för körning</span>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4">
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                   <polyline points="12 5 19 12 12 19"></polyline>
                 </svg>
               </button>
               <button type="button" class="bsw-btn bsw-btn-ghost" data-tab-target="kalender">
-                <span>Se lediga pass i kalendern</span>
+                <span data-i18n="hero_btn2">Se lediga pass i kalendern</span>
               </button>
               <button type="button" class="bsw-btn bsw-btn-ghost" data-tab-target="bilar">
-                <span>Våra bilar &amp; priser</span>
+                <span data-i18n="hero_btn3">Våra bilar &amp; priser</span>
               </button>
             </div>
 
@@ -294,8 +303,8 @@
         <div class="bsw-container">
           <div class="bsw-section-head">
             <div>
-              <span class="bsw-kicker">HELA VÄGEN IN BACKSTAGE</span>
-              <h2 class="bsw-section-title">MER ÄN EN TRANSPORT – DET ÄR KVÄLLENS HUVUDNUMMER</h2>
+              <span class="bsw-kicker" data-i18n="sec_backstage">HELA VÄGEN IN BACKSTAGE</span>
+              <h2 class="bsw-section-title" data-i18n="sec_backstage_t">MER ÄN EN TRANSPORT – DET ÄR KVÄLLENS HUVUDNUMMER</h2>
               <p class="bsw-section-sub">
                 Från artister, företag och musikvideor till studentutskottet, kompisgänget eller brudparet
                 som vill stjäla hela showen.
@@ -362,8 +371,8 @@
         <div class="bsw-container">
           <div class="bsw-split-cost-box">
             <div class="bsw-split-cost-copy">
-              <span class="bsw-kicker">DELA PÅ UPPLEVELSEN · UPP TILL 16 PLATSER</span>
-              <h2 class="bsw-section-title">ÅK SOM ROCKSTJÄRNOR – FRÅN UNDER 490 KR PER PERSON!</h2>
+              <span class="bsw-kicker" data-i18n="sec_dela">DELA PÅ UPPLEVELSEN · UPP TILL 16 PLATSER</span>
+              <h2 class="bsw-section-title" data-i18n="sec_dela_t">ÅK SOM ROCKSTJÄRNOR – FRÅN UNDER 490 KR PER PERSON!</h2>
               <p>
                 Många tror att en 10-meters Hummer Limousine bara är för stjärnor med obegränsad budget – men när ni
                 delar kostnaden i gänget blir det ofta billigare än en vanlig utekväll! Bilen rymmer <strong>upp till
@@ -420,8 +429,8 @@
         <div class="bsw-container">
           <div class="bsw-section-head">
             <div>
-              <span class="bsw-kicker">KVÄLLENS 3 PASS · SMIDIG BOKNING</span>
-              <h2 class="bsw-section-title">VÄLJ DET KVÄLLSPASS SOM PASSAR ER KVÄLL BÄST</h2>
+              <span class="bsw-kicker" data-i18n="sec_pass">KVÄLLENS 3 PASS · SMIDIG BOKNING</span>
+              <h2 class="bsw-section-title" data-i18n="sec_pass_t">VÄLJ DET KVÄLLSPASS SOM PASSAR ER KVÄLL BÄST</h2>
               <p class="bsw-section-sub">
                 På populära fredagar och lördagar delar vi upp kvällen i <strong>3 tydliga VIP-pass</strong> (Vardag
                 <strong>5 500 kr/h</strong> · Helg <strong>7 500 kr/h</strong>) så att ni enkelt kan säkra exakt den
@@ -436,7 +445,7 @@
           <div class="bsw-section-head" style="margin-top: 64px;">
             <div>
               <span class="bsw-kicker">TYDLIGA PRISER · SPONSOREVENT &amp; OKTOBERFEST</span>
-              <h2 class="bsw-section-title">PRISER, HELDAG, SPONSOREVENT &amp; OKTOBERFEST</h2>
+              <h2 class="bsw-section-title" data-i18n="sec_priser_t">PRISER, HELDAG, SPONSOREVENT &amp; OKTOBERFEST</h2>
               <p class="bsw-section-sub">
                 Chaufför ingår alltid. Observera att Backstage Wheels ej bjuder på eller serverar alkoholhaltiga drycker.
               </p>
@@ -455,7 +464,7 @@
           <div class="bsw-section-head">
             <div>
               <span class="bsw-kicker">UNIKT UTSEENDE SOM GER EFFEKT</span>
-              <h2 class="bsw-section-title">B2B-REKLAM, MUSIKVIDEOR &amp; STUDENTUTSKOTT</h2>
+              <h2 class="bsw-section-title" data-i18n="sec_b2b_t">B2B-REKLAM, MUSIKVIDEOR &amp; STUDENTUTSKOTT</h2>
               <p class="bsw-section-sub">
                 En 10 meter lång motivlackad Hummer H2 syns på hundratals meters håll och fotas av alla som passerar –
                 utnyttja kraften för ert varumärke, er produktion eller hela avgångsklassen!
@@ -475,7 +484,7 @@
           <div class="bsw-section-head">
             <div>
               <span class="bsw-kicker">LOKALA KÖRNINGAR &amp; HELA SVERIGE</span>
-              <h2 class="bsw-section-title">HYRA HUMMER LIMOUSINE – VÅRA 5 VIKTIGASTE OMRÅDEN</h2>
+              <h2 class="bsw-section-title" data-i18n="sec_cities_t">HYRA HUMMER LIMOUSINE – VÅRA 5 VIKTIGASTE OMRÅDEN</h2>
               <p class="bsw-section-sub">
                 Vi utgår från Dalarna / Mellansverige och rullar över hela landet för bröllop, bal, konserter,
                 festivaler, sponsorevent och Oktoberfest. Välj er stad nedan för lokala upplägg!
@@ -494,7 +503,7 @@
           <div class="bsw-newsletter-box">
             <div class="bsw-newsletter-copy">
               <span class="bsw-kicker">FÅ NYA INLÄGG &amp; FESTIVALFÖRSLAG PÅ MEJL</span>
-              <h2>MISSA INGA NYA INLÄGG, MERCH-SLÄPP ELLER KAMPANJER!</h2>
+              <h2 data-i18n="sec_news_t">MISSA INGA NYA INLÄGG, MERCH-SLÄPP ELLER KAMPANJER!</h2>
               <p>
                 Registrera din e-postadress så får du automatiskt våra nya inlägg, förhandsinfo när vår
                 Merch-shop öppnar samt skräddarsydda kampanjerbjudanden och festivalförslag.
@@ -518,7 +527,7 @@
           <div class="bsw-section-head">
             <div>
               <span class="bsw-kicker">BILDER &amp; DETALJER I HELSKÄRM</span>
-              <h2 class="bsw-section-title">GLIMTAR FRÅN VÄGARNA &amp; BACKSTAGE</h2>
+              <h2 class="bsw-section-title" data-i18n="sec_gal_t">GLIMTAR FRÅN VÄGARNA &amp; BACKSTAGE</h2>
             </div>
             <button type="button" class="bsw-btn bsw-btn-ghost" data-tab-target="galleri">
               <span>Öppna hela bildgalleriet</span>
@@ -530,7 +539,7 @@
           <!-- Vanliga frågor (FAQ) -->
           <div style="margin-top: 64px;">
             <span class="bsw-kicker">VANLIGA FRÅGOR</span>
-            <h2 class="bsw-section-title" style="margin-bottom: 24px;">BRA ATT VETA INFÖR BOKNING</h2>
+            <h2 class="bsw-section-title" style="margin-bottom: 24px;" data-i18n="sec_faq_t">BRA ATT VETA INFÖR BOKNING</h2>
             <div class="bsw-faq-list" id="bsw-faq-list"></div>
           </div>
         </div>
@@ -581,7 +590,7 @@
         <div class="bsw-container">
           <div class="bsw-section-head">
             <div>
-              <span class="bsw-kicker">LEDIGA TIDER · KVÄLLENS 3 PASS · FESTIVALER</span>
+              <span class="bsw-kicker" data-i18n="sec_cal">LEDIGA TIDER · KVÄLLENS 3 PASS · FESTIVALER</span>
               <h1 id="kalender-heading" class="bsw-section-title">BOKNINGSKALENDER</h1>
               <p class="bsw-section-sub">
                 Klicka på ett datum för att se om alla 3 kvällspass är lediga eller om enstaka tider finns kvar.
@@ -629,7 +638,7 @@
 
           <div style="margin-top: 56px;">
             <span class="bsw-kicker">TURNÉPLAN · MÄSSOR · OKTOBERFEST</span>
-            <h2 class="bsw-section-title" style="margin-bottom: 24px;">KOMMANDE EVENEMANG &amp; SPECIALRESOR</h2>
+            <h2 class="bsw-section-title" style="margin-bottom: 24px;" data-i18n="sec_events_t">KOMMANDE EVENEMANG &amp; SPECIALRESOR</h2>
             <div class="bsw-events-list" id="bsw-upcoming-events-list"></div>
           </div>
         </div>
@@ -861,7 +870,7 @@
             <div class="bsw-section-head" style="margin-top:8px;">
               <div>
                 <span class="bsw-kicker">KUNDOMDÖMEN &amp; RECENSIONER</span>
-                <h2 class="bsw-section-title" style="font-size:clamp(1.3rem,3vw,1.9rem);">VAD VÅRA GÄSTER SÄGER</h2>
+                <h2 class="bsw-section-title" style="font-size:clamp(1.3rem,3vw,1.9rem);" data-i18n="sec_rev_t">VAD VÅRA GÄSTER SÄGER</h2>
               </div>
               <a
                 id="bsw-google-review-btn"
@@ -952,8 +961,8 @@
         <div class="bsw-container">
           <div class="bsw-section-head">
             <div>
-              <span class="bsw-kicker">BOKA KÖRNING · PRISFÖRFRÅGAN</span>
-              <h1 id="offert-heading" class="bsw-section-title">EFTERFRÅGA OFFERT FÖR KÖRNING</h1>
+              <span class="bsw-kicker" data-i18n="off_kicker">BOKA KÖRNING · PRISFÖRFRÅGAN</span>
+              <h1 id="offert-heading" class="bsw-section-title" data-i18n="off_title">EFTERFRÅGA OFFERT FÖR KÖRNING</h1>
               <p class="bsw-section-sub">
                 Berätta när, var och hur ni vill åka så återkommer vi snabbt med skräddarsytt upplägg och pris!
               </p>
@@ -965,12 +974,12 @@
               <form id="bsw-quote-form">
                 <div class="bsw-form-grid">
                   <div class="bsw-field">
-                    <label for="offert-bil">Välj bil / upplägg <span class="req">*</span></label>
+                    <label for="offert-bil"><span data-i18n="off_car">Välj bil / upplägg</span> <span class="req">*</span></label>
                     <select id="offert-bil" name="bil" required></select>
                   </div>
 
                   <div class="bsw-field">
-                    <label for="offert-event">Typ av körning / Event <span class="req">*</span></label>
+                    <label for="offert-event"><span data-i18n="off_type">Typ av körning / Event</span> <span class="req">*</span></label>
                     <select id="offert-event" name="eventTyp" required>
                       <option value="Fest / Utgång / Kvällspass i limon">Fest / Utgång / Kvällspass i limon</option>
                       <option value="Festival / Konsert / Artistkörning">Festival / Konsert / Artistkörning</option>
@@ -1224,21 +1233,21 @@
         </div>
 
         <div>
-          <h4>Snabbnavigering</h4>
+          <h4 data-i18n="foot_nav">Snabbnavigering</h4>
           <ul class="bsw-footer-links">
-            <li><button type="button" data-tab-target="hem">Start &amp; Kvällens 3 Pass</button></li>
-            <li><button type="button" data-tab-target="bilar">Våra bilar &amp; Priser</button></li>
-            <li><button type="button" data-tab-target="kalender">Bokningskalender</button></li>
-            <li><button type="button" data-tab-target="inlagg">Senaste inläggen</button></li>
-            <li><button type="button" data-tab-target="galleri">Bildgalleri</button></li>
-            <li><button type="button" data-tab-target="merch">Merch (Kommer snart)</button></li>
-            <li><button type="button" data-tab-target="offert">Begär offert</button></li>
+            <li><button type="button" data-tab-target="hem" data-i18n="fl_start">Start &amp; Kvällens 3 Pass</button></li>
+            <li><button type="button" data-tab-target="bilar" data-i18n="fl_bilar">Våra bilar &amp; Priser</button></li>
+            <li><button type="button" data-tab-target="kalender" data-i18n="fl_kal">Bokningskalender</button></li>
+            <li><button type="button" data-tab-target="inlagg" data-i18n="fl_inl">Senaste inläggen</button></li>
+            <li><button type="button" data-tab-target="galleri" data-i18n="fl_gal">Bildgalleri</button></li>
+            <li><button type="button" data-tab-target="merch" data-i18n="fl_merch">Merch (Kommer snart)</button></li>
+            <li><button type="button" data-tab-target="offert" data-i18n="fl_off">Begär offert</button></li>
             <li><a href="gastfoto.html">Gästfoton</a></li>
           </ul>
         </div>
 
         <div>
-          <h4>Kontakt &amp; Socialt</h4>
+          <h4 data-i18n="foot_contact">Kontakt &amp; Socialt</h4>
           <ul class="bsw-footer-links">
             <li>
               <a href="https://www.instagram.com/backstagewheels/" target="_blank" rel="noopener" data-cfg-ig>

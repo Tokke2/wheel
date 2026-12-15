@@ -39,6 +39,7 @@ const VAULT_KEY_FILE = path.join(DATA_DIR, ".vault.key");
 const POSTS_FILE = path.join(DATA_DIR, "posts.json");
 const MERCH_FILE = path.join(DATA_DIR, "merch.json");
 const MERCH_ORDERS_FILE = path.join(DATA_DIR, "merch-orders.json");
+const GIFT_CARDS_FILE = path.join(DATA_DIR, "giftcards.json");
 const MERCH_INTEREST_FILE = path.join(DATA_DIR, "merch-interest.json");
 const PRINT_SVG_DIR = path.join(DATA_DIR, "print-svg");
 const PRINT_SVG_META_FILE = path.join(DATA_DIR, "print-svg-meta.json");
@@ -803,6 +804,7 @@ function selfHeal() {
     repairJsonFile(SUBSCRIBERS_FILE, [], actions);
     repairJsonFile(QUOTES_FILE, [], actions);
     repairJsonFile(MERCH_ORDERS_FILE, [], actions);
+    repairJsonFile(GIFT_CARDS_FILE, [], actions);
     repairJsonFile(GASTFOTO_META_FILE, [], actions);
     // 2b. Städa gamla .tmp-filer (om en process dog mitt i en atomisk skrivning)
     try {
@@ -868,7 +870,7 @@ function runDailyBackup() {
     const files = [
       SETTINGS_FILE, AUTH_FILE, FOLDERS_META_FILE, PRINT_SVG_META_FILE,
       CALENDAR_FILE, SUBSCRIBERS_FILE, QUOTES_FILE, MERCH_ORDERS_FILE,
-      GASTFOTO_META_FILE, APPLOG_FILE, FELLOG_FILE
+      GASTFOTO_META_FILE, APPLOG_FILE, FELLOG_FILE, GIFT_CARDS_FILE
     ];
     let copied = 0;
     for (const f of files) {
@@ -1585,7 +1587,7 @@ function setSecurityHeaders(req, res, isNoIndex = false, mime = "") {
   if (String(mime).includes("text/html")) {
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self' https://*.e2b.app"
+      "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com; frame-ancestors 'self' https://*.e2b.app"
     );
   }
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -2209,6 +2211,7 @@ const server = http.createServer(async (req, res) => {
           subscribers: loadJson(SUBSCRIBERS_FILE, []),
           campaigns: loadJson(CAMPAIGNS_FILE, []).slice(0, 50),
           quotes: loadJson(QUOTES_FILE, []).slice(0, 100),
+          giftcards: loadJson(GIFT_CARDS_FILE, []),
           reviews: loadJson(REVIEWS_FILE, []),
           gastfoto: {
             pending: guestMetaList().filter((m) => m.status === "pending"),
@@ -2731,6 +2734,73 @@ const server = http.createServer(async (req, res) => {
         }
 
         // 5C) E-postprenumeranter & Kampanjutskick / Festivalförslag (Merförsäljning!)
+        if (act === "giftcard_create") {
+          // Presentkort (#12) — ENDAST i panelen: unik kod + giltighetstid
+          const card = body.card || {};
+          const amount = Number(card.amount);
+          if (!card.recipient || !Number.isFinite(amount) || amount <= 0) {
+            sendJson(res, 400, { ok: false, error: "Ange mottagare och ett positivt belopp." }, true);
+            return;
+          }
+          const months = Math.max(1, Math.min(60, Number(card.months) || 12));
+          const code = "BW-" + Math.random().toString(36).slice(2, 6).toUpperCase() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+          const validUntil = new Date(Date.now() + months * 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          const cards = loadJson(GIFT_CARDS_FILE, []);
+          const entry = {
+            id: "gc-" + Date.now(),
+            code,
+            recipient: String(card.recipient).trim().slice(0, 80),
+            from: String(card.from || "").trim().slice(0, 80),
+            amount: Math.round(amount),
+            months,
+            message: String(card.message || "").trim().slice(0, 200),
+            validUntil,
+            createdAt: new Date().toISOString(),
+            used: false
+          };
+          cards.unshift(entry);
+          saveJson(GIFT_CARDS_FILE, cards.slice(0, 200));
+          writeDebugLog("INFO", "GIFTCARD", `Presentkort ${code} skapat (${Math.round(amount)} kr till ${entry.recipient}, giltigt till ${validUntil})`);
+          sendJson(res, 200, { ok: true, card: entry, giftcards: cards.slice(0, 200) }, true);
+          return;
+        }
+
+        if (act === "giftcard_redeem") {
+          const cards = loadJson(GIFT_CARDS_FILE, []);
+          const c = cards.find((x) => x.id === body.id);
+          if (!c) {
+            sendJson(res, 404, { ok: false, error: "Presentkortet hittades inte." }, true);
+            return;
+          }
+          c.used = !c.used;
+          c.usedAt = c.used ? new Date().toISOString() : "";
+          saveJson(GIFT_CARDS_FILE, cards);
+          writeDebugLog("INFO", "GIFTCARD", `Presentkort ${c.code} markerat som ${c.used ? "ANVÄNT" : "aktivt igen"}`);
+          sendJson(res, 200, { ok: true, giftcards: cards }, true);
+          return;
+        }
+
+        if (act === "giftcard_delete") {
+          const cards = loadJson(GIFT_CARDS_FILE, []).filter((x) => x.id !== body.id);
+          saveJson(GIFT_CARDS_FILE, cards);
+          writeDebugLog("INFO", "GIFTCARD", "Presentkort raderat");
+          sendJson(res, 200, { ok: true, giftcards: cards }, true);
+          return;
+        }
+
+        if (act === "toggle_booking_freeze") {
+          // Nödstopp (#16): stäng/häv hela bokningen med ett klick
+          const frozen = Boolean(body.frozen);
+          const cfg = loadJson(SETTINGS_FILE, {});
+          cfg.bookingFrozen = frozen;
+          cfg.bookingFrozenReason = frozen ? String(body.reason || "").trim().slice(0, 160) : "";
+          cfg.bookingFrozenAt = frozen ? new Date().toISOString() : "";
+          saveJson(SETTINGS_FILE, cfg);
+          writeDebugLog(frozen ? "SECURITY" : "INFO", "NÖDSTOPP", frozen ? `Bokningen STÄNGD: ${cfg.bookingFrozenReason || "utan anledning angiven"}` : "Nödstopp hävt — bokningen öppen igen");
+          sendJson(res, 200, { ok: true, settings: cfg }, true);
+          return;
+        }
+
         if (act === "make_qr") {
           // QR till mejlsignaturen: dataURL-PNG av valfri URL (t.ex. webbsidan)
           const qrUrl = String(body.url || siteOrigin).trim();

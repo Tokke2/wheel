@@ -1560,6 +1560,7 @@
       state.galleryImages = db.galleryImages;
       state.vault = db.vault;
       state.quotes = db.quotes;
+      state.giftcards = db.giftcards || [];
       state.reviews = db.reviews;
       state.gastfoto = db.gastfoto || { pending: [], approved: [] };
       state.debugLogs = db.logs;
@@ -2648,6 +2649,12 @@
   // --------------------------------------------------------------------------
   function renderCalendarTab() {
     return `
+      <div class="bsw-form-card" id="adm-weather-card" style="margin-bottom:28px;">
+        <span class="bsw-kicker">🌤️ VÄDERVARNING · KOMMANDE BOKNINGAR (#20)</span>
+        <h2 style="margin:0 0 10px;font-family:var(--font-display);text-transform:uppercase;">Halka, snö &amp; kraftigt regn nära bokningsdagen</h2>
+        <p id="adm-weather-status" style="margin:0;color:var(--text-muted);font-size:0.9rem;">⏳ Hämtar väderprognos (api.open-meteo.com, 7 dagar)...</p>
+        <div id="adm-weather-list" style="margin-top:10px;display:grid;gap:8px;"></div>
+      </div>
       <div class="bsw-form-card" style="margin-bottom:28px;">
         <span class="bsw-kicker">KALENDER &amp; LEDIGA TIDER</span>
         <h2 style="margin:0 0 12px;font-family:var(--font-display);text-transform:uppercase;">Lägg in Bokning, Delvis Ledig Kväll eller Evenemang</h2>
@@ -2931,6 +2938,22 @@
             <div class="bsw-field">
               <label>💬 WhatsApp-nummer (visas som chatt-knapp på hemsidan — tom = knappen dold)</label>
               <input type="text" id="c-whatsapp" value="${esc(s.whatsappNumber || "")}" placeholder="T.ex. 46701234567 (landskod utan +, inga mellanslag)" />
+            </div>
+            <div class="bsw-field" style="grid-column:1 / -1;">
+              <label>🕐 Öppettider / tider-tabell (visas på hemsidans kontaktflik — fritext)</label>
+              <input type="text" id="c-opening-hours" value="${esc(s.openingHoursText || "Mån–Fre 08–18 · Lördag 10–16 · Söndag: stängt")}" />
+            </div>
+            <div class="bsw-field" style="grid-column:1 / -1;">
+              <label>🟢 "Vi tar samtal just nu"-bannern: när visas grönt? (vardagar/tider nedan)</label>
+              <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+                <span>Från <select id="c-call-start">${[...Array(19)].map((_x, i) => `<option value="${i + 5}" ${Number((s.callHours || {}).start ?? 8) === i + 5 ? "selected" : ""}>${String(i + 5).padStart(2, "0")}:00</option>`).join("")}</select></span>
+                <span>Till <select id="c-call-end">${[...Array(18)].map((_x, i) => `<option value="${i + 7}" ${Number((s.callHours || {}).end ?? 18) === i + 7 ? "selected" : ""}>${String(i + 7).padStart(2, "0")}:00</option>`).join("")}</select></span>
+                <span style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"]
+                    .map((d, i) => `<label style="display:flex;gap:4px;align-items:center;font-size:0.85rem;"><input type="checkbox" class="c-call-day" value="${i + 1}" ${(((s.callHours || {}).days) || [1, 2, 3, 4, 5]).includes(i + 1) ? "checked" : ""} /> ${d}</label>`)
+                    .join("")}
+                </span>
+              </div>
             </div>
             <div class="bsw-field">
               <label>🤖 BW Bot: påminnelse antal timmar före bokning</label>
@@ -3244,6 +3267,54 @@
   // --------------------------------------------------------------------------
   // MODUL 9: SÄKERHET, 20-DAGARS LÖSENORD & FELSÖKNINGSLOGG
   // --------------------------------------------------------------------------
+  // --- 🎁 PRESENTKORT (#12) — endast i panelen, ingen publik sida ---
+  let lastGiftcard = null;
+  function renderGiftcardsTab() {
+    const cards = state.giftcards || [];
+    return `
+      <div class="bsw-form-card" style="margin-bottom:28px;">
+        <span class="bsw-kicker">🎁 PRESENTKORT · SKAPA &amp; HANTERA (#12)</span>
+        <h2 style="margin:0 0 8px;font-family:var(--font-display);text-transform:uppercase;">Skapa presentkort med unik kod &amp; QR</h2>
+        <p style="color:var(--text-soft);margin:0 0 14px;">Skapa kortet här i panelen → förhandsvisning med QR-kod → skriv ut eller kopiera texten till mejlet. Koden lösas in via er (markera som använd när den löses in). <strong>Ingen publik sida</strong> — allt hanteras här.</p>
+        <form id="adm-giftcard-form" class="bsw-form-grid">
+          <div class="bsw-field"><label>Till (mottagare) *</label><input type="text" id="gc-recipient" required placeholder="T.ex. Anna &amp; Johansson" /></div>
+          <div class="bsw-field"><label>Belopp (kr) *</label><input type="number" id="gc-amount" min="100" step="50" required placeholder="5000" /></div>
+          <div class="bsw-field"><label>Giltighet (månader)</label><input type="number" id="gc-months" min="1" max="60" value="12" /></div>
+          <div class="bsw-field"><label>Från (valfritt)</label><input type="text" id="gc-from" placeholder="T.ex. Personalen på Volvo" /></div>
+          <div class="bsw-field" style="grid-column:1 / -1;"><label>Meddelande på kortet (valfritt)</label><input type="text" id="gc-message" placeholder="T.ex. Grattis på 50-årsdagen — hoppas turen blir legendarisk!" /></div>
+          <div style="grid-column:1 / -1;">
+            <button type="submit" class="bsw-btn bsw-btn-primary">🎁 Skapa presentkort</button>
+          </div>
+        </form>
+        <div id="adm-giftcard-preview" style="margin-top:16px;"></div>
+      </div>
+
+      <div class="bsw-form-card">
+        <span class="bsw-kicker">SADELA KORT · ${cards.length} ST</span>
+        <h2 style="margin:0 0 12px;font-family:var(--font-display);text-transform:uppercase;">Alla skapade presentkort</h2>
+        ${
+          cards.length
+            ? cards
+                .map(
+                  (c) => `
+          <div style="padding:12px 14px;margin-bottom:10px;border:1px solid var(--border-steel);border-radius:8px;background:var(--bg-stage);${c.used ? "opacity:0.55;text-decoration:line-through;" : ""}display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;">
+            <div>
+              <strong style="font-family:var(--font-display);letter-spacing:1px;">${esc(c.code)}</strong> · ${esc(String(c.amount))} kr → ${esc(c.recipient)}
+              <small style="display:block;color:var(--text-muted);margin-top:3px;">Giltigt t.o.m. ${esc(c.validUntil)} · skapat ${esc((c.createdAt || "").slice(0, 10))}${c.used ? " · ✔ ANVÄNT" : ""}</small>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="bsw-icon-action-btn" data-gc-redeem="${esc(c.id)}">${c.used ? "↩ Ångra" : "✔ Markera använd"}</button>
+              <button type="button" class="bsw-icon-action-btn" data-gc-delete="${esc(c.id)}">🗑</button>
+            </div>
+          </div>`
+                )
+                .join("")
+            : `<p style="color:var(--text-muted);">Inga presentkort skapade ännu — fyll i formuläret ovan!</p>`
+        }
+      </div>
+    `;
+  }
+
   function renderSecurityAndLogsTab() {
     const h = state.health || {};
     const filteredLogs = state.debugLogs.filter((l) => {
@@ -3550,6 +3621,7 @@
       { id: "folders", label: `📂 Bilder & Mappar (${state.galleryImages.length})` },
       { id: "calendar", label: `📅 Kalender (${state.calendar.length})` },
       { id: "cars", label: "🚘 Bilar, Priser & Paket" },
+      { id: "giftcards", label: `🎁 Presentkort (${(state.giftcards || []).length})` },
       { id: "vault", label: "🔐 Sociala Medier (Auto)" },
       { id: "contact", label: `📞 Kontakt & Offerter (${state.quotes.length})` },
       { id: "reviews", label: `⭐ Omdömen (${state.reviews.length})` },
@@ -3564,6 +3636,7 @@
     else if (state.activeSubTab === "folders") contentHtml = renderFoldersTab();
     else if (state.activeSubTab === "calendar") contentHtml = renderCalendarTab();
     else if (state.activeSubTab === "cars") contentHtml = renderCarsAndPricesTab();
+    else if (state.activeSubTab === "giftcards") contentHtml = renderGiftcardsTab();
     else if (state.activeSubTab === "vault") contentHtml = renderVaultTab();
     else if (state.activeSubTab === "contact") contentHtml = renderContactAndQuotesTab();
     else if (state.activeSubTab === "reviews") contentHtml = renderReviewsTab();
@@ -3581,6 +3654,7 @@
           <button type="button" id="adm-a11y-btn" class="bsw-wp-logout-btn" aria-pressed="${document.documentElement.classList.contains("a11y") ? "true" : "false"}" title="Tillgänglighetsläge: större text, högre kontrast, tydlig fokusmarkering (WCAG)">👁 Tillgänglighet</button>
           <button type="button" id="adm-theme-btn" class="bsw-wp-logout-btn" title="Växla mellan mörkt och ljust läge (följer systeminställningen från start)">${document.documentElement.getAttribute("data-theme") === "light" ? "☀️ Ljust" : "🌙 Mörkt"}</button>
           <button type="button" id="adm-guide-btn" class="bsw-wp-logout-btn" title="Snabbguide: steg-för-steg genom panelen">❓ Guide</button>
+          <button type="button" id="adm-freeze-btn" class="bsw-wp-logout-btn" style="${state.settings.bookingFrozen ? "background:#7f1d1d;border-color:#ef4444;color:#fecaca;font-weight:700;" : "background:rgba(220,38,38,0.14);border-color:rgba(239,68,68,0.5);"}" title="NÖDSTOPP (#16): stäng hela bokningen publikt med ett klick (t.ex. bilproblem) — publika sidan visar direkt 'ej bokningsbart'">${state.settings.bookingFrozen ? "🟢 HÄV NÖDSTOPP" : "🧯 NÖDSTOPP"}</button>
           <button type="button" id="adm-logout-btn" class="bsw-wp-logout-btn">Logga ut</button>
         </div>
       </header>
@@ -3637,6 +3711,15 @@
               : ""
           }
 
+          ${
+            state.settings.bookingFrozen
+              ? `<div class="bsw-admin-mail-alert" style="border-color:#ef4444;background:rgba(127,29,29,0.25);">
+                  <div><strong>🧯 NÖDSTOPP AKTIVT sedan ${esc((state.settings.bookingFrozenAt || "").replace("T", " ").slice(0, 16))}:</strong> ${esc(state.settings.bookingFrozenReason || "Bokningen är tillfälligt stängd.")} — publika sidan visar 'ej bokningsbart' och offertformuläret är låst.</div>
+                  <button type="button" id="adm-freeze-lift-btn" class="bsw-btn bsw-btn-ghost" style="padding:8px 14px;font-size:0.84rem;">🟢 Häv nödstoppet — öppna bokningen igen</button>
+                </div>`
+              : ""
+          }
+
           <div id="bsw-admin-toast-slot">
             ${state.toast ? `<div class="bsw-adm-toast ${state.toast.isError ? "is-error" : "is-ok"}">${esc(state.toast.msg)}</div>` : ""}
           </div>
@@ -3648,6 +3731,145 @@
     bindEvents();
     ensureBotRunning(); // BW Bot: startar bevakningen så fort panelen är inloggad
   }
+
+  // --- 🌤️ VÄDERVARNING (#20) — hämtas direkt från admin-webbläsaren (CSP tillåter api.open-meteo.com) ---
+  const adminWeatherCache = { fetchedAt: 0, daily: null };
+  const weatherCodeText = (code) => {
+    if (code === 0) return "☀️ Klart";
+    if (code <= 3) return "🌤️ Halvklart/molnigt";
+    if (code <= 48) return "🌫️ Dimma";
+    if (code <= 67) return "🌧️ Regn";
+    if (code <= 77) return "❄️ Snö";
+    if (code <= 82) return "🌦️ Regnskurar";
+    if (code <= 86) return "🌨️ Snöskurar";
+    if (code <= 99) return "⛈️ Åska";
+    return "🌡️ Okänt";
+  };
+  async function refreshAdminWeather() {
+    const listEl = document.getElementById("adm-weather-list");
+    const statusEl = document.getElementById("adm-weather-status");
+    if (!listEl) return;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const bookings = (state.calendar || [])
+      .filter((c) => c.date && String(c.date) >= todayIso)
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .slice(0, 5);
+    if (!bookings.length) {
+      if (statusEl) statusEl.innerHTML = "Inga kommande bokningar att kolla väder för — allt lugnt ✓";
+      return;
+    }
+    const lat = Number(state.settings.weatherLat) || 60.48;
+    const lon = Number(state.settings.weatherLon) || 15.42;
+    try {
+      if (!adminWeatherCache.daily || Date.now() - adminWeatherCache.fetchedAt > 30 * 60 * 1000) {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&timezone=Europe%2FStockholm&forecast_days=7`;
+        const resp = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined });
+        const data = await resp.json();
+        adminWeatherCache.daily = data.daily || null;
+        adminWeatherCache.fetchedAt = Date.now();
+      }
+      const d = adminWeatherCache.daily;
+      if (!d || !d.time) throw new Error("no data");
+      if (statusEl) statusEl.innerHTML = `Prognos för bokningens koordinater (${lat}, ${lon}) — halka-larm vid ≤1°C &amp; nederbörd, kraftigt regn ≥8 mm, stark vind ≥12 m/s:`;
+      listEl.innerHTML = bookings
+        .map((b) => {
+          const idx = d.time.indexOf(String(b.date).slice(0, 10));
+          if (idx < 0) {
+            return `<div style="padding:10px 12px;border:1px solid var(--border-steel);border-radius:8px;background:var(--bg-stage);">📅 <strong>${esc(b.date)}</strong> — utanför 7-dagarsprognosen (kolla närmare dagen före)${b.publicTitle ? ` · ${esc(b.publicTitle)}` : ""}</div>`;
+          }
+          const warnings = [];
+          const tmin = Number(d.temperature_2m_min[idx]);
+          const prec = Number(d.precipitation_sum[idx]);
+          const wind = Number(d.wind_speed_10m_max[idx]);
+          const code = Number(d.weathercode[idx]);
+          if (tmin <= 1 && (prec > 0 || (code >= 71 && code <= 86))) warnings.push("🧊 HALKA-RISK (min " + tmin + "°C)");
+          if (code >= 71 && code <= 77) warnings.push("❄️ SNÖ (" + weatherCodeText(code) + ")");
+          if (prec >= 8) warnings.push("🌧️ KRAFTIGT REGN (" + prec + " mm)");
+          if (wind >= 12) warnings.push("💨 STARK VIND (" + wind + " m/s)");
+          return `<div style="padding:10px 12px;border:1px solid ${warnings.length ? "rgba(245,158,11,0.6)" : "var(--border-steel)"};border-radius:8px;background:${warnings.length ? "rgba(245,158,11,0.08)" : "var(--bg-stage)"};">
+            <strong>📅 ${esc(b.date)}</strong>${b.publicTitle ? ` · ${esc(b.publicTitle)}` : ""} — ${weatherCodeText(code)}, max ${d.temperature_2m_max[idx]}°C / min ${tmin}°C, ${prec} mm, vind ${wind} m/s
+            ${warnings.length ? `<div style="margin-top:5px;color:#fbbf24;font-weight:700;">⚠️ ${warnings.join(" · ")} — planera skonsam körning / extra tid!</div>` : `<div style="margin-top:5px;color:#86efac;">✅ Inga vädervarningar</div>`}
+          </div>`;
+        })
+        .join("");
+    } catch (_e) {
+      if (statusEl) statusEl.innerHTML = "⚠️ Vädret kunde inte hämtas just nu (ingen internetuppkoppling eller API nere) — fungerar igen vid nästa laddning. Körningen påverkas inte.";
+    }
+  }
+
+  // --- 🎁 Presentkorts-förhandsvisning med QR (#12) ---
+  function giftcardCopyText(c) {
+    return [
+      "🎁 BACKSTAGE WHEELS · PRESENTKORT",
+      `Kod: ${c.code}`,
+      `Värde: ${c.amount} kr`,
+      `Giltigt t.o.m.: ${c.validUntil} (${c.months} månader)`,
+      `Till: ${c.recipient}`,
+      c.from ? `Från: ${c.from}` : "",
+      c.message ? `Meddelande: ${c.message}` : "",
+      "Lös in genom att kontakta oss med koden — bokning via webbsidan eller telefon."
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+  function renderGiftcardPreview(c, qrDataUrl) {
+    return `
+      <div style="background:#f8fafc;border-radius:14px;padding:26px;max-width:560px;margin:0 auto;color:#111;box-shadow:0 10px 30px rgba(0,0,0,0.35);">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;">
+          <div style="font-family:Georgia,serif;font-size:22px;font-weight:bold;letter-spacing:2px;color:#b45309;">BACKSTAGE WHEELS</div>
+          <div style="font-size:11px;color:#78716c;text-transform:uppercase;letter-spacing:1px;">Presentkort</div>
+        </div>
+        <div style="margin:14px 0 4px;font-size:13px;color:#57534e;">Till: <strong>${esc(c.recipient)}</strong>${c.from ? ` · Från: ${esc(c.from)}` : ""}</div>
+        <div style="font-size:42px;font-weight:800;font-family:Georgia,serif;color:#111;">${esc(String(c.amount))} kr</div>
+        <div style="font-size:12px;color:#57534e;margin-top:4px;">Kod: <strong style="font-family:monospace;font-size:15px;">${esc(c.code)}</strong> · Giltigt t.o.m. ${esc(c.validUntil)}</div>
+        ${c.message ? `<div style="font-size:13px;font-style:italic;color:#44403c;margin-top:10px;">“${esc(c.message)}”</div>` : ""}
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:16px;flex-wrap:wrap;gap:10px;">
+          ${qrDataUrl ? `<img src="${qrDataUrl}" alt="QR till webbsidan" width="72" height="72" style="border-radius:6px;" />` : ""}
+          <div style="font-size:10px;color:#78716c;text-align:right;">Skanna för webbsidan ·<br />Lös in koden hos Backstage Wheels</div>
+        </div>
+      </div>`;
+  }
+  async function refreshGiftcardPreview() {
+    const slot = document.getElementById("adm-giftcard-preview");
+    if (!slot || !lastGiftcard) return;
+    slot.innerHTML = `<p style="color:var(--text-muted);">⏳ Skapar förhandsvisning med QR...</p>`;
+    let qrDataUrl = "";
+    try {
+      const site = location.origin === "null" ? "https://backstagewheels.se" : location.origin;
+      const rq = await apiPost("make_qr", { url: site });
+      if (rq && rq.ok) qrDataUrl = rq.dataUrl;
+    } catch (_e) {}
+    slot.innerHTML =
+      renderGiftcardPreview(lastGiftcard, qrDataUrl) +
+      `<div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap;">
+        <button type="button" id="adm-gc-print-btn" class="bsw-btn bsw-btn-primary">🖨️ Skriv ut kortet</button>
+        <button type="button" id="adm-gc-copy-btn" class="bsw-btn bsw-btn-ghost">📋 Kopiera korttext (till mejl)</button>
+      </div>`;
+    const printBtn = document.getElementById("adm-gc-print-btn");
+    if (printBtn) {
+      printBtn.addEventListener("click", () => {
+        const w = window.open("", "_blank", "width=700,height=560");
+        if (!w) {
+          showToast("Blockerad popup — tillåt popups för panelen.", true);
+          return;
+        }
+        w.document.write(`<html><head><title>Presentkort ${lastGiftcard.code}</title></head><body style="margin:0;background:#fff;">${renderGiftcardPreview(lastGiftcard, qrDataUrl)}<script>window.onload=function(){window.print();}<\/script></body></html>`);
+        w.document.close();
+      });
+    }
+    const copyBtn = document.getElementById("adm-gc-copy-btn");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(giftcardCopyText(lastGiftcard));
+          showToast("📋 Korttext kopierad — klistra in i mejlet till mottagaren!");
+        } catch (_e) {
+          showToast("Kunde inte kopiera — markera texten manuellt.", true);
+        }
+      });
+    }
+  }
+  if (document.getElementById("adm-giftcard-preview") && lastGiftcard) refreshGiftcardPreview();
 
   function bindEvents() {
     document.querySelectorAll("[data-adm-tab]").forEach((btn) => {
@@ -4418,6 +4640,87 @@
       });
     }
 
+    // --- 🧯 NÖDSTOPP (#16) ---
+    const freezeBtn = document.getElementById("adm-freeze-btn");
+    if (freezeBtn) {
+      freezeBtn.addEventListener("click", async () => {
+        if (state.settings.bookingFrozen) {
+          if (!confirm("Häva nödstoppet och öppna bokningen publikt igen?")) return;
+          const r = await apiPost("toggle_booking_freeze", { frozen: false });
+          if (r.ok) {
+            state.settings = r.settings || state.settings;
+            showToast("🟢 Bokningen är ÖPEN igen!");
+            render();
+          }
+          return;
+        }
+        if (!confirm("🧯 NÖDSTOPP: Stänga hela bokningen publikt? Kalendern visar 'ej bokningsbart' och offertformuläret låses. Kan hävas när som helst.")) return;
+        const reason = prompt("Anledning (visas publikt på hemsidan, lämna tomt för ingen):", "Bokningen är tillfälligt stängd — hör gärna av dig på telefon!");
+        const r = await apiPost("toggle_booking_freeze", { frozen: true, reason: reason || "" });
+        if (r.ok) {
+          state.settings = r.settings || state.settings;
+          showToast("🧯 NÖDSTOPP: bokningen är nu stängd publikt.", true);
+          render();
+        }
+      });
+    }
+    const freezeLiftBtn = document.getElementById("adm-freeze-lift-btn");
+    if (freezeLiftBtn) {
+      freezeLiftBtn.addEventListener("click", async () => {
+        const r = await apiPost("toggle_booking_freeze", { frozen: false });
+        if (r.ok) {
+          state.settings = r.settings || state.settings;
+          showToast("🟢 Bokningen är ÖPEN igen!");
+          render();
+        }
+      });
+    }
+
+    // --- 🎁 PRESENTKORT (#12) handlers ---
+    const gcForm = document.getElementById("adm-giftcard-form");
+    if (gcForm) {
+      gcForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const r = await apiPost("giftcard_create", {
+          card: {
+            recipient: document.getElementById("gc-recipient").value.trim(),
+            amount: Number(document.getElementById("gc-amount").value),
+            months: Number(document.getElementById("gc-months").value) || 12,
+            from: document.getElementById("gc-from").value.trim(),
+            message: document.getElementById("gc-message").value.trim()
+          }
+        });
+        if (!r.ok) return showToast(r.error || "Kunde inte skapa presentkortet.", true);
+        state.giftcards = r.giftcards || state.giftcards;
+        lastGiftcard = r.card;
+        render();
+        showToast("🎁 Presentkort " + r.card.code + " skapat!");
+      });
+    }
+    document.querySelectorAll("[data-gc-redeem]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const r = await apiPost("giftcard_redeem", { id: btn.getAttribute("data-gc-redeem") });
+        if (r.ok) {
+          state.giftcards = r.giftcards;
+          render();
+        }
+      });
+    });
+    document.querySelectorAll("[data-gc-delete]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("Radera presentkortet permanent?")) return;
+        const r = await apiPost("giftcard_delete", { id: btn.getAttribute("data-gc-delete") });
+        if (r.ok) {
+          state.giftcards = r.giftcards;
+          render();
+        }
+      });
+    });
+
+    // --- 🌤️ VÄDERVARNING (#20): hämtas från admin-webbläsaren via api.open-meteo.com ---
+    const weatherList = document.getElementById("adm-weather-list");
+    if (weatherList && typeof refreshAdminWeather === "function") refreshAdminWeather();
+
     // --- ✍ SIGNATURGENERATOR (#3) ---
     const sigGenBtn = document.getElementById("adm-sig-gen-btn");
     const sigArea = document.getElementById("adm-sig-html");
@@ -4492,6 +4795,12 @@
         state.settings.logoUrl = document.getElementById("c-logo").value.trim();
         state.settings.googleReviewUrl = document.getElementById("c-google-rev").value.trim();
         state.settings.whatsappNumber = document.getElementById("c-whatsapp").value.trim();
+        state.settings.openingHoursText = document.getElementById("c-opening-hours").value.trim();
+        state.settings.callHours = {
+          start: Number(document.getElementById("c-call-start").value) || 8,
+          end: Number(document.getElementById("c-call-end").value) || 18,
+          days: [...document.querySelectorAll(".c-call-day:checked")].map((cb) => Number(cb.value))
+        };
         state.settings.reminderSettings = {
           hoursBefore: Number(document.getElementById("c-rem-hours").value) || 24
         };
