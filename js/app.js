@@ -2245,6 +2245,8 @@
             try {
               const respJson = await r.json();
               if (respJson && respJson.recipient) resolvedRecipient = respJson.recipient;
+              window.__bswDiscount = respJson && respJson.discount ? respJson.discount : null;
+              window.__bswDiscountError = respJson && respJson.discountError ? respJson.discountError : null;
             } catch (_ignore) {}
             break;
           }
@@ -2313,6 +2315,16 @@
                   : "Klicka på knappen nedan om du även vill skicka en kopia direkt via ditt e-postprogram."
               }
             </p>
+            ${
+              window.__bswDiscount
+                ? `<p style="color:#86efac;margin:10px 0 0;">🎯 Rabattkod <strong>${escapeHtml(window.__bswDiscount.code)}</strong> accepterad — <strong>${escapeHtml(String(window.__bswDiscount.percent))}%</strong> räknas av på offerten du får!</p>`
+                : ""
+            }
+            ${
+              window.__bswDiscountError
+                ? `<p style="color:#fca5a5;margin:10px 0 0;">⚠️ ${escapeHtml(window.__bswDiscountError)}</p>`
+                : ""
+            }
             <pre class="bsw-quote-summary-pre">${escapeHtml(summary)}</pre>
             <div class="bsw-quote-result-actions">
               <a class="bsw-btn bsw-btn-primary" href="${escapeHtml(mailHref)}">Öppna i e-postprogram (${escapeHtml(resolvedRecipient)})</a>

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Backstage Wheels · Kvällens fotomontage</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; background: #05060a; overflow: hidden; }
+    body { font-family: Georgia, "Times New Roman", serif; color: #e7e9f2; cursor: default; }
+    .montage-slide {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity 1.1s ease;
+      pointer-events: none;
+    }
+    .montage-slide.is-active { opacity: 1; pointer-events: auto; }
+    .montage-slide img {
+      max-width: 100%; max-height: 100%; object-fit: contain;
+      box-shadow: 0 20px 80px rgba(0, 0, 0, 0.8);
+    }
+    .montage-brand {
+      text-align: center; background: radial-gradient(ellipse at center, #12141d 0%, #05060a 75%);
+    }
+    .montage-brand h1 {
+      font-size: clamp(2.2rem, 6vw, 4.5rem); letter-spacing: 6px; margin: 0 0 10px;
+      color: #f97316; text-transform: uppercase;
+    }
+    .montage-brand p { color: #9aa1b5; font-size: clamp(1rem, 2.5vw, 1.5rem); margin: 0; letter-spacing: 2px; }
+    .montage-brand img { width: 130px; border-radius: 16px; margin-bottom: 22px; }
+    #montage-hud {
+      position: fixed; bottom: 14px; right: 16px; display: flex; gap: 8px; z-index: 10;
+      opacity: 0.25; transition: opacity 0.3s ease;
+    }
+    #montage-hud:hover { opacity: 1; }
+    #montage-hud button {
+      background: rgba(10, 12, 18, 0.75); color: #e7e9f2; border: 1px solid #2e3448;
+      border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; cursor: pointer;
+    }
+    .montage-empty { font-size: clamp(1.2rem, 3vw, 2rem); color: #9aa1b5; padding: 0 8vw; text-align: center; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div id="montage-stage"></div>
+  <div id="montage-hud">
+    <button type="button" id="montage-pause-btn">⏸ Pausa</button>
+    <button type="button" id="montage-fs-btn">⛶ Helskärm</button>
+  </div>
+  <script>
+    (function () {
+      "use strict";
+      var stage = document.getElementById("montage-stage");
+      var params = new URLSearchParams(location.search);
+      var slideSeconds = Math.max(3, Math.min(20, Number(params.get("s")) || 6));
+      var images = [];
+      var idx = 0;
+      var paused = false;
+      var timer = null;
+
+      function brandSlideHtml(sub) {
+        return '<div class="montage-slide montage-brand is-active">' +
+          '<div><img src="bilder/app-icon-192.png" alt="Logotyp" />' +
+          '<h1>BACKSTAGE WHEELS</h1><p>' + (sub || "LEGENDS OF ROCK · VIP LIMO") + '</p></div></div>';
+      }
+
+      function render() {
+        stage.innerHTML = "";
+        if (!images.length) {
+          stage.innerHTML = brandSlideHtml("KVÄLLENS FOTOMONTAGE — inga godkända gästfoton ännu") +
+            '<div class="montage-slide montage-brand"><p class="montage-empty">Skanna QR-koden och ladda upp era bilder — de dyker upp här automatiskt! 📸</p></div>';
+          return;
+        }
+        // Var 6:e bild följs av ett varumärkeskort
+        var html = "";
+        images.forEach(function (src, i) {
+          html += '<div class="montage-slide" data-i="' + i + '"><img src="' + src + '" alt="Gästfoto" /></div>';
+          if (i % 6 === 5) html += brandSlideHtml("KVÄLLENS FOTOMONTAGE");
+        });
+        stage.innerHTML = html;
+        show(0);
+        schedule();
+      }
+
+      function slides() {
+        return Array.prototype.slice.call(stage.querySelectorAll(".montage-slide"));
+      }
+
+      function show(n) {
+        var list = slides();
+        if (!list.length) return;
+        list.forEach(function (el) { el.classList.remove("is-active"); });
+        list[n % list.length].classList.add("is-active");
+        idx = n % list.length;
+      }
+
+      function schedule() {
+        if (timer) clearInterval(timer);
+        timer = setInterval(function () {
+          if (!paused) show(idx + 1);
+        }, slideSeconds * 1000);
+      }
+
+      fetch("/api/public", { cache: "no-store" })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          images = (j && Array.isArray(j.montageImages)) ? j.montageImages : [];
+          render();
+        })
+        .catch(function () { render(); });
+
+      // Uppdatera bildlistan var 5:e minut (nya godkända foton dyker upp live)
+      setInterval(function () {
+        fetch("/api/public", { cache: "no-store" })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            var fresh = (j && Array.isArray(j.montageImages)) ? j.montageImages : [];
+            if (fresh.length !== images.length) {
+              images = fresh;
+              render();
+            }
+          })
+          .catch(function () {});
+      }, 5 * 60 * 1000);
+
+      document.addEventListener("keydown", function (e) {
+        if (e.code === "Space") {
+          e.preventDefault();
+          paused = !paused;
+          document.getElementById("montage-pause-btn").textContent = paused ? "▶ Spela" : "⏸ Pausa";
+        }
+        if (e.code === "ArrowRight") show(idx + 1);
+        if (e.code === "ArrowLeft") show(idx - 1 < 0 ? slides().length - 1 : idx - 1);
+      });
+
+      document.getElementById("montage-pause-btn").addEventListener("click", function () {
+        paused = !paused;
+        this.textContent = paused ? "▶ Spela" : "⏸ Pausa";
+      });
+      document.getElementById("montage-fs-btn").addEventListener("click", function () {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen();
+      });
+
+      // Klick/handvrid på mobila skärmar = nästa bild
+      stage.addEventListener("click", function () { show(idx + 1); });
+    })();
+  </script>
+</body>
+</html>

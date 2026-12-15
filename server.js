@@ -40,6 +40,10 @@ const POSTS_FILE = path.join(DATA_DIR, "posts.json");
 const MERCH_FILE = path.join(DATA_DIR, "merch.json");
 const MERCH_ORDERS_FILE = path.join(DATA_DIR, "merch-orders.json");
 const GIFT_CARDS_FILE = path.join(DATA_DIR, "giftcards.json");
+const SONG_REQUESTS_FILE = path.join(DATA_DIR, "song-requests.json");
+const PROMO_FILE = path.join(DATA_DIR, "rabattkoder.json");
+const MAINT_FILE = path.join(DATA_DIR, "maintenance.json");
+const STATS_FILE = path.join(DATA_DIR, "stats.json");
 const MERCH_INTEREST_FILE = path.join(DATA_DIR, "merch-interest.json");
 const PRINT_SVG_DIR = path.join(DATA_DIR, "print-svg");
 const PRINT_SVG_META_FILE = path.join(DATA_DIR, "print-svg-meta.json");
@@ -398,6 +402,46 @@ function checkRateLimit(ip) {
 
 // Spam-skydd för publika POST-endpoints: max 8 anrop/minut per IP (i minnet, R11)
 const publicPostRateMap = new Map();
+// ----------------------------------------------------------------------------
+// BESÖKSSTATISTIK (#8): enklast möjliga räknare — sidvisningar per dag/sida +
+// händelser (offert, prenumerant, låtönskemål, gastfoto). Spara strupet 30 s.
+// ----------------------------------------------------------------------------
+const visitStats = loadJson(STATS_FILE, { days: {} });
+let statsDirty = false;
+function statsDayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+function countPageHit(pathname) {
+  try {
+    // Räkna bara sidvisningar (inte API/anrop/bilder)
+    if (pathname.startsWith("/api/") || pathname.includes(".") ) return;
+    const day = statsDayKey();
+    if (!visitStats.days[day]) visitStats.days[day] = { pages: {}, events: {} };
+    if (!visitStats.days[day].pages) visitStats.days[day].pages = {};
+    visitStats.days[day].pages[pathname] = (visitStats.days[day].pages[pathname] || 0) + 1;
+    // Håll max 31 dagar (minneshantering)
+    const keys = Object.keys(visitStats.days).sort();
+    while (keys.length > 31) delete visitStats.days[keys.shift()];
+    statsDirty = true;
+  } catch (_e) {}
+}
+function countEvent(name) {
+  try {
+    const day = statsDayKey();
+    if (!visitStats.days[day]) visitStats.days[day] = { pages: {}, events: {} };
+    if (!visitStats.days[day].events) visitStats.days[day].events = {};
+    visitStats.days[day].events[name] = (visitStats.days[day].events[name] || 0) + 1;
+    statsDirty = true;
+  } catch (_e) {}
+}
+setInterval(() => {
+  if (!statsDirty) return;
+  try {
+    saveJson(STATS_FILE, visitStats);
+    statsDirty = false;
+  } catch (_e) {}
+}, 30000);
+
 function publicPostAllowed(req) {
   const ip = getClientIp(req);
   const now = Date.now();
@@ -805,6 +849,10 @@ function selfHeal() {
     repairJsonFile(QUOTES_FILE, [], actions);
     repairJsonFile(MERCH_ORDERS_FILE, [], actions);
     repairJsonFile(GIFT_CARDS_FILE, [], actions);
+    repairJsonFile(SONG_REQUESTS_FILE, [], actions);
+    repairJsonFile(PROMO_FILE, [], actions);
+    repairJsonFile(MAINT_FILE, [], actions);
+    repairJsonFile(STATS_FILE, { days: {} }, actions);
     repairJsonFile(GASTFOTO_META_FILE, [], actions);
     // 2b. Städa gamla .tmp-filer (om en process dog mitt i en atomisk skrivning)
     try {
@@ -870,7 +918,8 @@ function runDailyBackup() {
     const files = [
       SETTINGS_FILE, AUTH_FILE, FOLDERS_META_FILE, PRINT_SVG_META_FILE,
       CALENDAR_FILE, SUBSCRIBERS_FILE, QUOTES_FILE, MERCH_ORDERS_FILE,
-      GASTFOTO_META_FILE, APPLOG_FILE, FELLOG_FILE, GIFT_CARDS_FILE
+      GASTFOTO_META_FILE, APPLOG_FILE, FELLOG_FILE, GIFT_CARDS_FILE,
+      SONG_REQUESTS_FILE, PROMO_FILE, MAINT_FILE, STATS_FILE
     ];
     let copied = 0;
     for (const f of files) {
@@ -917,6 +966,9 @@ process.on("unhandledRejection", (reason) => {
 
 // Stäng av snyggt: loggarna sparas alltid (ingen data förloras vid omstart)
 function gracefulShutdown(signal) {
+  try {
+    saveJson(STATS_FILE, visitStats); // besöksstatistik flushas vid stängning (#8)
+  } catch (_e) {}
   try {
     logLoadState();
     saveJson(APPLOG_FILE, logMemory.applog || []);
@@ -1805,6 +1857,7 @@ const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(urlObj.pathname);
   const siteOrigin = `${req.headers["x-forwarded-proto"] || "http"}://${req.headers.host || "localhost"}`;
+  countPageHit(pathname); // besöksstatistik (#8): sidvisningar per dag
 
   // 1. Blockera direktåtkomst till skyddade filer och dolda nycklar!
   if (
@@ -1844,6 +1897,21 @@ const server = http.createServer(async (req, res) => {
         "Cache-Control": "no-store"
       });
       res.end(fs.readFileSync(adminHtmlPath));
+      return;
+    }
+  }
+
+  // 3b. Extensionless gästsidor: /gastfoto och /montage (QR-koderna pekar hit)
+  if (req.method === "GET" && (pathname === "/gastfoto" || pathname === "/gastfoto/" || pathname === "/montage" || pathname === "/montage/")) {
+    const target = pathname.startsWith("/gastfoto") ? "gastfoto.html" : "montage.html";
+    const guestHtmlPath = path.join(ROOT, target);
+    if (fs.existsSync(guestHtmlPath)) {
+      setSecurityHeaders(req, res, false);
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store"
+      });
+      res.end(fs.readFileSync(guestHtmlPath));
       return;
     }
   }
@@ -1921,9 +1989,14 @@ const server = http.createServer(async (req, res) => {
       const pid = String(it.productId || "").trim();
       if (pid) merchInterestCounts[pid] = (merchInterestCounts[pid] || 0) + 1;
     });
+    // Montage-bilder (#4): godkända gästfoton för bilens slideshow-skärm
+    const montageImages = approvedGuestPhotos()
+      .map((m) => `bilder/galleri/gastfoton/${encodeURIComponent(m.filename)}`)
+      .slice(0, 200);
     sendJson(res, 200, {
       ok: true,
       settings: rawSettings,
+      montageImages,
       posts: loadJson(POSTS_FILE, []),
       merch: loadJson(MERCH_FILE, null),
       merchShopMode: rawSettings.merchShopMode || "coming_soon",
@@ -2212,6 +2285,10 @@ const server = http.createServer(async (req, res) => {
           campaigns: loadJson(CAMPAIGNS_FILE, []).slice(0, 50),
           quotes: loadJson(QUOTES_FILE, []).slice(0, 100),
           giftcards: loadJson(GIFT_CARDS_FILE, []),
+          songs: loadJson(SONG_REQUESTS_FILE, []),
+          promos: loadJson(PROMO_FILE, []),
+          maintenance: loadJson(MAINT_FILE, []),
+          stats: loadJson(STATS_FILE, { days: {} }),
           reviews: loadJson(REVIEWS_FILE, []),
           gastfoto: {
             pending: guestMetaList().filter((m) => m.status === "pending"),
@@ -2801,6 +2878,105 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
+        if (act === "promo_create") {
+          const p = body.promo || {};
+          const code = String(p.code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+          const percent = Number(p.percent);
+          if (!code || !Number.isFinite(percent) || percent <= 0 || percent > 100) {
+            sendJson(res, 400, { ok: false, error: "Ange kod (A-Z 0-9) och procent 1–100." }, true);
+            return;
+          }
+          const promos = loadJson(PROMO_FILE, []);
+          if (promos.some((x) => String(x.code).toUpperCase() === code)) {
+            sendJson(res, 400, { ok: false, error: `Koden ${code} finns redan.` }, true);
+            return;
+          }
+          promos.unshift({
+            id: "pr-" + Date.now(),
+            code,
+            percent: Math.round(percent),
+            validUntil: String(p.validUntil || "").trim().slice(0, 10),
+            maxUses: Number(p.maxUses) || 0,
+            uses: 0,
+            active: true,
+            createdAt: new Date().toISOString()
+          });
+          saveJson(PROMO_FILE, promos.slice(0, 100));
+          writeDebugLog("INFO", "PROMO", `Rabattkod ${code} (${Math.round(percent)}%) skapad`);
+          sendJson(res, 200, { ok: true, promos: promos.slice(0, 100) }, true);
+          return;
+        }
+
+        if (act === "promo_toggle") {
+          const promos = loadJson(PROMO_FILE, []);
+          const p = promos.find((x) => x.id === body.id);
+          if (!p) {
+            sendJson(res, 404, { ok: false, error: "Rabattkoden hittades inte." }, true);
+            return;
+          }
+          p.active = p.active === false;
+          saveJson(PROMO_FILE, promos);
+          writeDebugLog("INFO", "PROMO", `Rabattkod ${p.code} ${p.active ? "aktiverad" : "inaktiverad"}`);
+          sendJson(res, 200, { ok: true, promos }, true);
+          return;
+        }
+
+        if (act === "promo_delete") {
+          const promos = loadJson(PROMO_FILE, []).filter((x) => x.id !== body.id);
+          saveJson(PROMO_FILE, promos);
+          sendJson(res, 200, { ok: true, promos }, true);
+          return;
+        }
+
+        if (act === "maint_add") {
+          const e = body.entry || {};
+          if (!e.vehicle || !e.date) {
+            sendJson(res, 400, { ok: false, error: "Ange fordon och datum." }, true);
+            return;
+          }
+          const list = loadJson(MAINT_FILE, []);
+          list.unshift({
+            id: "mt-" + Date.now(),
+            vehicle: String(e.vehicle).trim().slice(0, 60),
+            date: String(e.date).trim().slice(0, 10),
+            type: String(e.type || "Service").trim().slice(0, 30),
+            km: String(e.km || "").trim().slice(0, 12),
+            note: String(e.note || "").trim().slice(0, 200),
+            createdAt: new Date().toISOString()
+          });
+          saveJson(MAINT_FILE, list.slice(0, 300));
+          writeDebugLog("INFO", "UNDERHALL", `Journalpost: ${e.type} på ${e.vehicle} (${e.date})`);
+          sendJson(res, 200, { ok: true, maintenance: list.slice(0, 300) }, true);
+          return;
+        }
+
+        if (act === "maint_delete") {
+          const list = loadJson(MAINT_FILE, []).filter((x) => x.id !== body.id);
+          saveJson(MAINT_FILE, list);
+          sendJson(res, 200, { ok: true, maintenance: list }, true);
+          return;
+        }
+
+        if (act === "song_mark") {
+          const list = loadJson(SONG_REQUESTS_FILE, []);
+          const it = list.find((x) => x.id === body.id);
+          if (!it) {
+            sendJson(res, 404, { ok: false, error: "Önskemålet hittades inte." }, true);
+            return;
+          }
+          it.played = !it.played;
+          saveJson(SONG_REQUESTS_FILE, list);
+          sendJson(res, 200, { ok: true, songs: list }, true);
+          return;
+        }
+
+        if (act === "song_delete") {
+          const list = loadJson(SONG_REQUESTS_FILE, []).filter((x) => x.id !== body.id);
+          saveJson(SONG_REQUESTS_FILE, list);
+          sendJson(res, 200, { ok: true, songs: list }, true);
+          return;
+        }
+
         if (act === "make_qr") {
           // QR till mejlsignaturen: dataURL-PNG av valfri URL (t.ex. webbsidan)
           const qrUrl = String(body.url || siteOrigin).trim();
@@ -3205,7 +3381,72 @@ const server = http.createServer(async (req, res) => {
   }
 
   // 8. OFFERT-API
+  // SONG REQUEST (#5): gästen skannar QR och lägger låtönskemål — listan ses i panelen
+  if (req.method === "POST" && pathname === "/api/song-request") {
+    countEvent("songrequest"); // besöksstatistik (#8)
+    if (!publicPostAllowed(req)) {
+      sendJson(res, 429, { ok: false, error: "För många anrop — vänta en minut." });
+      return;
+    }
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      try {
+        const d = JSON.parse(body || "{}");
+        const song = String(d.song || "").trim().slice(0, 80);
+        if (!song) {
+          sendJson(res, 400, { ok: false, error: "Ange en låt." });
+          return;
+        }
+        const list = loadJson(SONG_REQUESTS_FILE, []);
+        list.unshift({
+          id: "sr-" + Date.now(),
+          song,
+          artist: String(d.artist || "").trim().slice(0, 60),
+          namn: String(d.namn || "").trim().slice(0, 60),
+          halsning: String(d.halsning || "").trim().slice(0, 160),
+          played: false,
+          receivedAt: formatSvDate(Date.now())
+        });
+        saveJson(SONG_REQUESTS_FILE, list.slice(0, 300));
+        writeDebugLog("INFO", "SPELLISTA", `Låtönskemål mottaget: ${song}`);
+        sendJson(res, 200, { ok: true });
+      } catch (_e) {
+        sendJson(res, 400, { ok: false });
+      }
+    });
+    return;
+  }
+
+  // PROMO-VALIDERING (#2): offertformuläret kollar koden direkt (utan att läcka listan)
+  if (req.method === "POST" && pathname === "/api/promo-validate") {
+    if (!publicPostAllowed(req)) {
+      sendJson(res, 429, { ok: false, error: "För många anrop — vänta en minut." });
+      return;
+    }
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      try {
+        const d = JSON.parse(body || "{}");
+        const code = String(d.code || "").trim().toUpperCase().slice(0, 24);
+        const promos = loadJson(PROMO_FILE, []);
+        const p = promos.find((x) => String(x.code).toUpperCase() === code);
+        const today = new Date().toISOString().slice(0, 10);
+        if (!p || p.active === false || (p.validUntil && String(p.validUntil) < today) || (p.maxUses && Number(p.uses || 0) >= Number(p.maxUses))) {
+          sendJson(res, 200, { ok: false });
+        } else {
+          sendJson(res, 200, { ok: true, code: p.code, percent: Number(p.percent) || 0 });
+        }
+      } catch (_e) {
+        sendJson(res, 200, { ok: false });
+      }
+    });
+    return;
+  }
+
   if (req.method === "POST" && pathname === "/api/offert") {
+    countEvent("offert"); // besöksstatistik (#8)
     if (!publicPostAllowed(req)) {
       sendJson(res, 429, { ok: false, error: "För många anrop — vänta en minut och försök igen." });
       return;
@@ -3217,6 +3458,28 @@ const server = http.createServer(async (req, res) => {
         const data = JSON.parse(body || "{}");
         const cfg = loadJson(SETTINGS_FILE, {});
         const recipient = String(cfg.contactEmail || "bokning@backstagewheels.se").trim();
+        // RABATTKOD (#2): validera, räkna upp användning, koppla till offerten
+        let discount = null;
+        const promoCode = String(data.rabattkod || "").trim().toUpperCase().slice(0, 24);
+        if (promoCode) {
+          const promos = loadJson(PROMO_FILE, []);
+          const p = promos.find((x) => String(x.code).toUpperCase() === promoCode);
+          const today = new Date().toISOString().slice(0, 10);
+          if (!p || p.active === false) discount = { error: "Rabattkoden finns inte eller är inaktiverad." };
+          else if (p.validUntil && String(p.validUntil) < today) discount = { error: `Rabattkoden gällde t.o.m. ${p.validUntil}.` };
+          else if (p.maxUses && Number(p.uses || 0) >= Number(p.maxUses)) discount = { error: "Rabattkoden har använts maximalt antal gånger." };
+          else {
+            p.uses = Number(p.uses || 0) + 1;
+            saveJson(PROMO_FILE, promos);
+            discount = { code: p.code, percent: Number(p.percent) || 0 };
+            writeDebugLog("INFO", "PROMO", `Rabattkod ${p.code} använd i offert (${p.uses}/${p.maxUses || "∞"})`);
+          }
+        }
+        if (discount && discount.error) data.rabattkodFel = discount.error;
+        if (discount && discount.code) {
+          data.rabattkod = discount.code;
+          data.rabattProcent = discount.percent;
+        }
         const existing = loadJson(QUOTES_FILE, []);
         existing.unshift({ receivedAt: formatSvDate(Date.now()), recipient, ...data });
         saveJson(QUOTES_FILE, existing);
@@ -3232,7 +3495,7 @@ const server = http.createServer(async (req, res) => {
         // Bekräftelse till kunden på valt språk (sv/en/de) (#10)
         sendQuoteConfirmation(data);
         writeDebugLog("INFO", "QUOTE", `Ny offertförfrågan från ${data.namn || "kund"} (${data.datum || "-"}) → ${recipient}`);
-        sendJson(res, 200, { ok: true, recipient });
+        sendJson(res, 200, { ok: true, recipient, discount: discount && discount.code ? discount : null, discountError: discount && discount.error ? discount.error : null });
       } catch (_e) {
         sendJson(res, 400, { ok: false });
       }

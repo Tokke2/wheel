@@ -1,0 +1,15 @@
+{
+  "days": {
+    "2026-12-15": {
+      "pages": {
+        "/": 1,
+        "/gastfoto": 5,
+        "/montage": 1
+      },
+      "events": {
+        "offert": 1,
+        "songrequest": 1
+      }
+    }
+  }
+}

@@ -1561,6 +1561,10 @@
       state.vault = db.vault;
       state.quotes = db.quotes;
       state.giftcards = db.giftcards || [];
+      state.songs = db.songs || [];
+      state.promos = db.promos || [];
+      state.maintenance = db.maintenance || [];
+      state.stats = db.stats || { days: {} };
       state.reviews = db.reviews;
       state.gastfoto = db.gastfoto || { pending: [], approved: [] };
       state.debugLogs = db.logs;
@@ -2824,6 +2828,48 @@
             .join("")}
         </div>
         <button type="button" id="adm-save-cars-btn" class="bsw-btn bsw-btn-primary" style="margin-top:16px;">💾 Spara fordonsändringar</button>
+      </div>
+
+      <div class="bsw-form-card">
+        <span class="bsw-kicker">🛠️ UNDERHÅLLSJOURNAL · PER FORDON (#10)</span>
+        <h2 style="margin:0 0 8px;font-family:var(--font-display);text-transform:uppercase;">Service, däck, olja &amp; reparationer</h2>
+        <form id="adm-maint-form" class="bsw-form-grid">
+          <div class="bsw-field">
+            <label>Fordon *</label>
+            <select id="maint-vehicle">
+              <option>Hummer H2 "Legends of Rock"</option>
+              <option>Övrigt fordon</option>
+            </select>
+          </div>
+          <div class="bsw-field"><label>Datum *</label><input type="date" id="maint-date" required /></div>
+          <div class="bsw-field">
+            <label>Typ</label>
+            <select id="maint-type">
+              <option>Service</option><option>Däck</option><option>Olja</option><option>Reparation</option><option>Besiktning</option><option>Städning/Detalj</option><option>Annat</option>
+            </select>
+          </div>
+          <div class="bsw-field"><label>Mätarställning (km)</label><input type="text" id="maint-km" placeholder="T ex 128 500" /></div>
+          <div class="bsw-field" style="grid-column:1 / -1;"><label>Notering</label><input type="text" id="maint-note" maxlength="200" placeholder="T ex: nya sommardäck fram + hjulskifte" /></div>
+          <div style="grid-column:1 / -1;"><button type="submit" class="bsw-btn bsw-btn-primary">🛠️ Lägg till journalpost</button></div>
+        </form>
+        <div style="margin-top:16px;">
+          ${
+            (state.maintenance || []).length
+              ? state.maintenance
+                  .map(
+                    (m) => `
+            <div style="padding:12px 14px;margin-bottom:10px;border:1px solid var(--border-steel);border-radius:8px;background:var(--bg-stage);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;">
+              <div>
+                <strong>${esc(m.date)}</strong> · ${esc(m.type)} — ${esc(m.vehicle)}
+                <small style="display:block;color:var(--text-muted);margin-top:3px;">${m.km ? `km: ${esc(m.km)} · ` : ""}${esc(m.note || "ingen notering")}</small>
+              </div>
+              <button type="button" class="bsw-icon-action-btn" data-maint-delete="${esc(m.id)}">🗑</button>
+            </div>`
+                  )
+                  .join("")
+              : `<p style="color:var(--text-muted);">Journalen är tom — logga första posten ovan!</p>`
+          }
+        </div>
       </div>`;
   }
 
@@ -2976,6 +3022,40 @@
             <button type="submit" class="bsw-btn bsw-btn-primary">💾 Spara kontaktuppgifter &amp; logotyp</button>
           </div>
         </form>
+      </div>
+
+      <div class="bsw-form-card" style="margin-bottom:28px;">
+        <span class="bsw-kicker">🎯 RABATTKODER · OFFERTFORMULÄRET (#2)</span>
+        <h2 style="margin:0 0 8px;font-family:var(--font-display);text-transform:uppercase;">Skapa & hantera rabattkoder</h2>
+        <p style="color:var(--text-soft);margin:0 0 14px;">Gästen skriver koden i offertformuläret — procenten räknas av på offerten du skickar. Koden valideras automatiskt (giltighetstid + maxantal) och användningen loggas.</p>
+        <form id="adm-promo-form" class="bsw-form-grid">
+          <div class="bsw-field"><label>Kod *</label><input type="text" id="promo-code" maxlength="16" placeholder="T ex FEST10" style="text-transform:uppercase;" required /></div>
+          <div class="bsw-field"><label>Procent (1–100) *</label><input type="number" id="promo-percent" min="1" max="100" required placeholder="10" /></div>
+          <div class="bsw-field"><label>Giltig t.o.m. (tom = för alltid)</label><input type="date" id="promo-valid" /></div>
+          <div class="bsw-field"><label>Max antal användningar (0 = obegränsat)</label><input type="number" id="promo-max" min="0" value="0" /></div>
+          <div style="grid-column:1 / -1;"><button type="submit" class="bsw-btn bsw-btn-primary">🎯 Skapa rabattkod</button></div>
+        </form>
+        <div style="margin-top:16px;">
+          ${
+            (state.promos || []).length
+              ? state.promos
+                  .map(
+                    (p) => `
+            <div style="padding:12px 14px;margin-bottom:10px;border:1px solid var(--border-steel);border-radius:8px;background:var(--bg-stage);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;${p.active === false ? "opacity:0.55;" : ""}">
+              <div>
+                <strong style="font-family:monospace;font-size:1.05rem;letter-spacing:1px;">${esc(p.code)}</strong> · ${esc(String(p.percent))}% ${p.active === false ? "· ⛔ INAKTIV" : "· ✅ aktiv"}
+                <small style="display:block;color:var(--text-muted);margin-top:3px;">Använd ${esc(String(p.uses || 0))}${Number(p.maxUses) > 0 ? `/${esc(String(p.maxUses))}` : " (obegränsat)"}${p.validUntil ? ` · gäller t.o.m. ${esc(p.validUntil)}` : " · gäller för alltid"}</small>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="bsw-icon-action-btn" data-promo-toggle="${esc(p.id)}">${p.active === false ? "▶ Aktivera" : "⏸ Inaktivera"}</button>
+                <button type="button" class="bsw-icon-action-btn" data-promo-delete="${esc(p.id)}">🗑</button>
+              </div>
+            </div>`
+                  )
+                  .join("")
+              : `<p style="color:var(--text-muted);">Inga rabattkoder ännu.</p>`
+          }
+        </div>
       </div>
 
       <div class="bsw-form-card" style="margin-bottom:28px;">
@@ -3216,6 +3296,37 @@
       </div>
 
       <div class="bsw-form-card" style="margin-bottom:28px;">
+        <span class="bsw-kicker">📺 KVÄLLENS FOTOMONTAGE + 🎤 SPELLISTA (#4 + #5)</span>
+        <h2 style="margin:0 0 10px;font-family:var(--font-display);text-transform:uppercase;">Montage-skärm &amp; låtönskemål</h2>
+        <p style="color:var(--text-soft);">Montage-sidan är en dold slideshow (auto-avancerande, helskärm) med godkända gästfoton — perfekt på en skärm i bilen. Gästerna lägger låtönskemål via samma QR-sida (<code>/gastfoto</code>) och de dyker upp i listan nedan.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+          <a href="montage.html" target="_blank" class="bsw-btn bsw-btn-primary">📺 Öppna montage-skärmen (bilens skärm)</a>
+        </div>
+        <div style="margin-top:16px;">
+          <strong style="display:block;margin-bottom:10px;">🎤 Låtönskemål (${(state.songs || []).filter((x) => !x.played).length} ospelade av ${(state.songs || []).length})</strong>
+          ${
+            (state.songs || []).length
+              ? state.songs
+                  .map(
+                    (r) => `
+            <div style="padding:10px 14px;margin-bottom:8px;border:1px solid var(--border-steel);border-radius:8px;background:var(--bg-stage);${r.played ? "opacity:0.5;" : ""}display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;">
+              <div>
+                <strong style="font-family:var(--font-display);">${esc(r.song)}</strong>${r.artist ? ` — ${esc(r.artist)}` : ""} ${r.played ? "· ✔ spelad" : ""}
+                <small style="display:block;color:var(--text-muted);margin-top:3px;">${r.namn ? `${esc(r.namn)} · ` : ""}${esc(r.receivedAt || "")}${r.halsning ? ` · "${esc(r.halsning)}"` : ""}</small>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="bsw-icon-action-btn" data-song-mark="${esc(r.id)}">${r.played ? "↩ Ospelad" : "✔ Spelad"}</button>
+                <button type="button" class="bsw-icon-action-btn" data-song-delete="${esc(r.id)}">🗑</button>
+              </div>
+            </div>`
+                  )
+                  .join("")
+              : `<p style="color:var(--text-muted);">Inga låtönskemål ännu — gästerna skickar via QR-sidan!</p>`
+          }
+        </div>
+      </div>
+
+      <div class="bsw-form-card" style="margin-bottom:28px;">
         <h3 style="margin:0 0 14px;font-family:var(--font-display);text-transform:uppercase;">Väntar på granskning (${gf.pending.length})</h3>
         ${
           !gf.pending.length
@@ -3311,6 +3422,55 @@
                 .join("")
             : `<p style="color:var(--text-muted);">Inga presentkort skapade ännu — fyll i formuläret ovan!</p>`
         }
+      </div>
+    `;
+  }
+
+  // --- 🌐 STATISTIK & ÅRSBERÄTTELSE (#8 + #9) ---
+  function renderStatsTab() {
+    const stats = state.stats || { days: {} };
+    const dayKeys = Object.keys(stats.days || {}).sort().slice(-7).reverse();
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const today = stats.days[todayKey] || { pages: {}, events: {} };
+    const todayViews = Object.values(today.pages || {}).reduce((a, b) => a + Number(b || 0), 0);
+    const sevenDaysViews = dayKeys.reduce((acc, k) => acc + Object.values(stats.days[k].pages || {}).reduce((a, b) => a + Number(b || 0), 0), 0);
+    const year = new Date().getFullYear();
+    return `
+      <div class="bsw-form-card" style="margin-bottom:28px;">
+        <span class="bsw-kicker">🌐 BESÖKSSTATISTIK · ENKELST MÖJLIGA (#8)</span>
+        <h2 style="margin:0 0 10px;font-family:var(--font-display);text-transform:uppercase;">Sidvisningar &amp; händelser</h2>
+        <div class="bsw-admin-kpi-strip" style="margin-bottom:18px;">
+          <div class="bsw-admin-kpi-card"><small>Sidvisningar idag</small><strong>${todayViews} st</strong></div>
+          <div class="bsw-admin-kpi-card"><small>Senaste 7 dagarna</small><strong>${sevenDaysViews} st</strong></div>
+          <div class="bsw-admin-kpi-card"><small>Offerter idag</small><strong>${(today.events || {}).offert || 0} st</strong></div>
+          <div class="bsw-admin-kpi-card"><small>Låtönskemål idag</small><strong>${(today.events || {}).songrequest || 0} st</strong></div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+          <thead><tr style="color:var(--text-muted);text-align:left;"><th style="padding:8px;border-bottom:1px solid var(--border-steel);">Dag</th><th style="padding:8px;border-bottom:1px solid var(--border-steel);">Sidvisningar</th><th style="padding:8px;border-bottom:1px solid var(--border-steel);">Offerter</th><th style="padding:8px;border-bottom:1px solid var(--border-steel);">Topp-sida</th></tr></thead>
+          <tbody>
+            ${
+              dayKeys.length
+                ? dayKeys
+                    .map((k) => {
+                      const d = stats.days[k];
+                      const views = Object.values(d.pages || {}).reduce((a, b) => a + Number(b || 0), 0);
+                      const top = Object.entries(d.pages || {}).sort((a, b) => b[1] - a[1])[0];
+                      return `<tr><td style="padding:8px;border-bottom:1px solid rgba(46,52,72,0.4);">${esc(k)}${k === todayKey ? " (idag)" : ""}</td><td style="padding:8px;">${views}</td><td style="padding:8px;">${(d.events || {}).offert || 0}</td><td style="padding:8px;color:var(--text-muted);">${top ? `${esc(top[0])} (${top[1]})` : "—"}</td></tr>`;
+                    })
+                    .join("")
+                : `<tr><td colspan="4" style="padding:10px;color:var(--text-muted);">Ingen statistik ännu — räknaren började samla vid v1.0.33. Fylls på automatiskt!</td></tr>`
+            }
+          </tbody>
+        </table>
+        <small style="color:var(--text-muted);">Räknar sidvisningar + offerter/låtönskemål per dag (max 31 dagar bakåt). Körningsserver + PHP-paket: räknas av servern.</small>
+      </div>
+
+      <div class="bsw-form-card">
+        <span class="bsw-kicker">🏁 ÅRSBERÄTTELSE · "ÅRET I SIFFROR" (#9)</span>
+        <h2 style="margin:0 0 10px;font-family:var(--font-display);text-transform:uppercase;">Generera ${year} i siffror</h2>
+        <p style="color:var(--text-soft);margin:0 0 12px;">Klicka → panelen räknar ihop året från alla data (bokningar, offerter, gästfoton, besök m.m.) → kopiera och klistra in på sociala medier/mejlet till kunder.</p>
+        <button type="button" id="adm-yeargen-btn" class="bsw-btn bsw-btn-primary">🏁 Generera årsberättelse ${year}</button>
+        <div id="adm-yeargen-out" style="margin-top:14px;"></div>
       </div>
     `;
   }
@@ -3624,6 +3784,7 @@
       { id: "giftcards", label: `🎁 Presentkort (${(state.giftcards || []).length})` },
       { id: "vault", label: "🔐 Sociala Medier (Auto)" },
       { id: "contact", label: `📞 Kontakt & Offerter (${state.quotes.length})` },
+      { id: "stats", label: "🌐 Statistik & Årsberättelse" },
       { id: "reviews", label: `⭐ Omdömen (${state.reviews.length})` },
       { id: "gastfoto", label: `🖼️ Gästfoto via QR (${state.gastfoto.pending.length})` },
       { id: "logs", label: "🛡️ Lösenord & Systemlogg" }
@@ -3637,6 +3798,7 @@
     else if (state.activeSubTab === "calendar") contentHtml = renderCalendarTab();
     else if (state.activeSubTab === "cars") contentHtml = renderCarsAndPricesTab();
     else if (state.activeSubTab === "giftcards") contentHtml = renderGiftcardsTab();
+    else if (state.activeSubTab === "stats") contentHtml = renderStatsTab();
     else if (state.activeSubTab === "vault") contentHtml = renderVaultTab();
     else if (state.activeSubTab === "contact") contentHtml = renderContactAndQuotesTab();
     else if (state.activeSubTab === "reviews") contentHtml = renderReviewsTab();
@@ -4636,6 +4798,156 @@
         if (r && r.ok) {
           document.getElementById("c-logo").value = r.path;
           showToast("Logotyp uppladdad – klicka Spara nedan för att aktivera!");
+        }
+      });
+    }
+
+    // --- 🎯 RABATTKODER (#2) handlers ---
+    const promoForm = document.getElementById("adm-promo-form");
+    if (promoForm) {
+      promoForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const r = await apiPost("promo_create", {
+          promo: {
+            code: document.getElementById("promo-code").value.trim(),
+            percent: Number(document.getElementById("promo-percent").value),
+            validUntil: document.getElementById("promo-valid").value,
+            maxUses: Number(document.getElementById("promo-max").value) || 0
+          }
+        });
+        if (!r.ok) return showToast(r.error || "Kunde inte skapa rabattkoden.", true);
+        state.promos = r.promos || state.promos;
+        showToast("🎯 Rabattkod skapad!");
+        render();
+      });
+    }
+    document.querySelectorAll("[data-promo-toggle]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const r = await apiPost("promo_toggle", { id: btn.getAttribute("data-promo-toggle") });
+        if (r.ok) {
+          state.promos = r.promos;
+          render();
+        }
+      });
+    });
+    document.querySelectorAll("[data-promo-delete]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("Radera rabattkoden permanent?")) return;
+        const r = await apiPost("promo_delete", { id: btn.getAttribute("data-promo-delete") });
+        if (r.ok) {
+          state.promos = r.promos;
+          render();
+        }
+      });
+    });
+
+    // --- 🛠️ UNDERHÅLLSJOURNAL (#10) handlers ---
+    const maintForm = document.getElementById("adm-maint-form");
+    if (maintForm) {
+      maintForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const r = await apiPost("maint_add", {
+          entry: {
+            vehicle: document.getElementById("maint-vehicle").value,
+            date: document.getElementById("maint-date").value,
+            type: document.getElementById("maint-type").value,
+            km: document.getElementById("maint-km").value.trim(),
+            note: document.getElementById("maint-note").value.trim()
+          }
+        });
+        if (!r.ok) return showToast(r.error || "Kunde inte spara journalposten.", true);
+        state.maintenance = r.maintenance || state.maintenance;
+        showToast("🛠️ Journalpost sparad!");
+        render();
+      });
+    }
+    document.querySelectorAll("[data-maint-delete]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("Radera journalposten?")) return;
+        const r = await apiPost("maint_delete", { id: btn.getAttribute("data-maint-delete") });
+        if (r.ok) {
+          state.maintenance = r.maintenance;
+          render();
+        }
+      });
+    });
+
+    // --- 🎤 SPELLISTA (#5) handlers ---
+    document.querySelectorAll("[data-song-mark]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const r = await apiPost("song_mark", { id: btn.getAttribute("data-song-mark") });
+        if (r.ok) {
+          state.songs = r.songs;
+          render();
+        }
+      });
+    });
+    document.querySelectorAll("[data-song-delete]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("Ta bort låtönskemålet?")) return;
+        const r = await apiPost("song_delete", { id: btn.getAttribute("data-song-delete") });
+        if (r.ok) {
+          state.songs = r.songs;
+          render();
+        }
+      });
+    });
+
+    // --- 🏁 ÅRSBERÄTTELSE (#9) ---
+    const yeargenBtn = document.getElementById("adm-yeargen-btn");
+    if (yeargenBtn) {
+      yeargenBtn.addEventListener("click", async () => {
+        yeargenBtn.disabled = true;
+        yeargenBtn.innerHTML = "🏁 Räknar ihop året...";
+        try {
+          const year = new Date().getFullYear();
+          const cal = (state.calendar || []).filter((c) => String(c.date || "").slice(0, 4) === String(year));
+          const bookings = cal.filter((c) => c.availability === "booked");
+          const events = cal.filter((c) => c.kind === "event");
+          const quotes = (state.quotes || []).filter((q) => String(q.receivedAt || "").includes(String(year))).length;
+          const gastfotos = (state.gastfoto && Array.isArray(state.gastfoto.approved)) ? state.gastfoto.approved.length : 0;
+          const subs = (state.subscribers || []).filter((x) => x.active !== false && x.confirmed !== false).length;
+          const promoUses = (state.promos || []).reduce((a, p) => a + Number(p.uses || 0), 0);
+          const giftTotal = (state.giftcards || []).reduce((a, g) => a + (g.used ? Number(g.amount || 0) : 0), 0);
+          const monthCount = {};
+          cal.forEach((c) => {
+            const m = String(c.date).slice(5, 7);
+            monthCount[m] = (monthCount[m] || 0) + 1;
+          });
+          const monthNames = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
+          const topMonths = Object.entries(monthCount).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, n]) => `${monthNames[Number(m) - 1]} (${n} st)`).join(", ");
+          let yearVisits = 0;
+          Object.entries(state.stats && state.stats.days || {}).forEach(([k, d]) => {
+            if (String(k).slice(0, 4) === String(year)) yearVisits += Object.values(d.pages || {}).reduce((a, b) => a + Number(b || 0), 0);
+          });
+          const lines = [
+            `🏁 BACKSTAGE WHEELS — ${year} I SIFFROR 🏁`,
+            "",
+            `🚘 ${bookings.length} bokningar genomförda (${events.length} evenemang på kalendern)`,
+            `📅 Toppmånader: ${topMonths || "—"}`,
+            `✉️ ${quotes} offertförfrågningar`,
+            `📸 ${gastfotos} godkända gästfoton`,
+            `📧 ${subs} aktiva prenumeranter på nyhetsbrevet`,
+            `🎯 ${promoUses} rabattkoder lösta in`,
+            giftTotal > 0 ? `🎁 ${giftTotal} kr i lösta presentkort` : "",
+            yearVisits > 0 ? `🌐 ${yearVisits} sidvisningar på hemsidan` : "",
+            "",
+            "Tack alla gäster — vi ses på vägarna 2027! 🤘"
+          ].filter(Boolean);
+          const out = document.getElementById("adm-yeargen-out");
+          out.innerHTML = `<pre style="white-space:pre-wrap;background:var(--bg-stage);border:1px solid var(--border-steel);border-radius:8px;padding:16px;color:var(--text-soft);font-family:inherit;">${lines.map((l) => esc(l)).join("\n")}</pre>
+            <button type="button" id="adm-yeargen-copy" class="bsw-btn bsw-btn-ghost">📋 Kopiera årsberättelsen</button>`;
+          document.getElementById("adm-yeargen-copy").addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(lines.join("\n"));
+              showToast("📋 Årsberättelsen kopierad — klistra in på sociala medier!");
+            } catch (_e) {
+              showToast("Kunde inte kopiera.", true);
+            }
+          });
+        } finally {
+          yeargenBtn.disabled = false;
+          yeargenBtn.innerHTML = `🏁 Generera årsberättelse ${new Date().getFullYear()}`;
         }
       });
     }

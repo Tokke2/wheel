@@ -117,6 +117,33 @@
         <p style="grid-column:1/-1;color:var(--text-muted);margin:0;">Laddar godkända gästfoton…</p>
       </div>
     </section>
+
+    <section class="gfp-card" aria-labelledby="gfp-song-h">
+      <h2 id="gfp-song-h" style="margin:0 0 14px;font-size:1.05rem;">🎤 3. Låtönskemål till chauffören</h2>
+      <p style="color:var(--text-muted);margin:0 0 12px;font-size:0.9rem;">Skicka er favoritlåt — önskemålet dyker direkt upp på crewets spellista i bilen!</p>
+      <form id="gfp-song-form" novalidate>
+        <div style="display:grid;gap:12px;">
+          <div>
+            <label for="gfp-song" style="display:block;margin-bottom:6px;font-weight:600;">Låt *</label>
+            <input type="text" id="gfp-song" maxlength="80" placeholder="T ex: Highway to Hell" style="width:100%;box-sizing:border-box;" />
+          </div>
+          <div>
+            <label for="gfp-artist" style="display:block;margin-bottom:6px;font-weight:600;">Artist <small style="color:var(--text-muted);">(frivilligt)</small></label>
+            <input type="text" id="gfp-artist" maxlength="60" placeholder="T ex: AC/DC" style="width:100%;box-sizing:border-box;" />
+          </div>
+          <div>
+            <label for="gfp-song-name" style="display:block;margin-bottom:6px;font-weight:600;">Ditt namn / sällskap <small style="color:var(--text-muted);">(frivilligt)</small></label>
+            <input type="text" id="gfp-song-name" maxlength="60" placeholder="T ex: Maggie & gänget" style="width:100%;box-sizing:border-box;" />
+          </div>
+          <div>
+            <label for="gfp-greeting" style="display:block;margin-bottom:6px;font-weight:600;">Hälsning till crewet <small style="color:var(--text-muted);">(frivilligt)</small></label>
+            <input type="text" id="gfp-greeting" maxlength="160" placeholder="T ex: Spela denna när vi rullar in på festivalen!" style="width:100%;box-sizing:border-box;" />
+          </div>
+          <button type="submit" class="bsw-btn bsw-btn-primary" id="gfp-song-btn">🎤 Skicka låtönskemål</button>
+          <div class="gfp-status" id="gfp-song-status" role="status" aria-live="polite"></div>
+        </div>
+      </form>
+    </section>
   </main>
 
   <footer class="bsw-footer">
@@ -230,6 +257,46 @@
           setStatus("Något gick fel – kontrollera din uppkoppling och försök igen.", "err");
           submitBtn.disabled = false;
         }
+      });
+
+      var songStatus = function (msg, cls) {
+        var el = document.getElementById("gfp-song-status");
+        if (el) {
+          el.textContent = msg;
+          el.className = "gfp-status" + (cls ? " " + cls : "");
+        }
+      };
+      document.getElementById("gfp-song-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var song = document.getElementById("gfp-song").value.trim();
+        if (!song) {
+          songStatus("Skriv en låt först! 🎸", "err");
+          return;
+        }
+        var btn = document.getElementById("gfp-song-btn");
+        btn.disabled = true;
+        songStatus("Skickar…");
+        try {
+          var r = await fetch("/api/song-request", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              song: song,
+              artist: document.getElementById("gfp-artist").value.trim(),
+              namn: document.getElementById("gfp-song-name").value.trim(),
+              halsning: document.getElementById("gfp-greeting").value.trim()
+            })
+          });
+          if (r.ok) {
+            songStatus("Tack! Låten är på väg till crewets spellista 🤘", "ok");
+            document.getElementById("gfp-song-form").reset();
+          } else {
+            songStatus("Något gick fel — försök igen om en stund.", "err");
+          }
+        } catch (_err) {
+          songStatus("Något gick fel — kontrollera uppkopplingen.", "err");
+        }
+        btn.disabled = false;
       });
 
       async function loadWall() {
