@@ -3280,7 +3280,7 @@
       <div class="bsw-form-card" style="margin-bottom:28px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:6px;">
           <h3 style="margin:0;font-family:var(--font-display);text-transform:uppercase;">🔴 Felloggen — alla aktiva fel (${(state.fellog || []).length})</h3>
-          <small style="color:var(--text-muted);">Arkiv: ${((state.logArchives || []).length)} fil(er) · gårdagens loggar arkiveras &amp; raderas efter 7 dagar · <button type="button" id="adm-run-retention-btn" class="bsw-icon-action-btn" style="padding:2px 8px;">Kör nu</button></small>
+          <small style="color:var(--text-muted);">Arkiv: ${((state.logArchives || []).length)} fil(er) · gårdagens loggar arkiveras &amp; raderas efter 7 dagar · <button type="button" id="adm-run-retention-btn" class="bsw-icon-action-btn" style="padding:2px 8px;">Kör nu</button> · <button type="button" id="adm-copy-fellog-btn" class="bsw-icon-action-btn" style="padding:2px 8px;" title="Kopiera felloggen som text (för felrapport/support)">📋 Kopiera felloggen</button></small>
         </div>
         <p style="margin:0 0 12px;color:var(--text-soft);font-size:0.9rem;">
           Ett fel ligger här tills det är åtgärdat — markera det då åtgärdat så försvinner det ur felloggen (händelsen loggas i apploggen).
@@ -3317,6 +3317,7 @@
               <option value="MEDIA" ${state.logFilter === "MEDIA" ? "selected" : ""}>MEDIA</option>
               <option value="INFO" ${state.logFilter === "INFO" ? "selected" : ""}>INFO</option>
             </select>
+            <button type="button" id="adm-copy-all-logs-btn" class="bsw-btn bsw-btn-primary" style="padding:8px 14px;" title="Kopiera ALL loggtext (felloggen + apploggen + arkivförteckning) till urklipp — för enkel felsökning">📋 Kopiera alla loggar</button>
             <button type="button" id="adm-clear-logs-btn" class="bsw-icon-action-btn">🧹 Rensa logg</button>
           </div>
         </div>
@@ -4462,6 +4463,88 @@
         render();
       });
     }
+    // --- 📋 KOPIERA LOGGAR (enkel & snabb felsökning) ---
+    const copyTextToClipboard = (text) => {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => copyViaTextarea(text));
+      }
+      return Promise.resolve(copyViaTextarea(text));
+    };
+    const copyViaTextarea = (text) => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch (_e) {
+        return false;
+      }
+    };
+    const fmtLogLine = (entry) => {
+      const time = entry.timeSv || entry.firstSeenTimeSv || entry.lastSeenTimeSv || entry.ts || "";
+      let line = `[${time}] ${String(entry.level || "INFO").toUpperCase()} ${entry.category || "ALLMÄNT"} — ${entry.message || ""}`;
+      if (entry.details) {
+        try {
+          const d = typeof entry.details === "string" ? entry.details : JSON.stringify(entry.details);
+          if (d && d !== "{}" && d !== "null") line += `  | detaljer: ${String(d).slice(0, 220)}`;
+        } catch (_e) {}
+      }
+      return line;
+    };
+    const buildLogDump = () => {
+      const fel = state.fellog || [];
+      const app = state.debugLogs || [];
+      const ark = state.logArchives || [];
+      let out = "";
+      out += "=== BACKSTAGE WHEELS · LOGGDUMP (för felsökning) ===\n";
+      out += `Tid: ${nowSv()}\n`;
+      try {
+        out += `Adress: ${location.href}\n`;
+        out += `Panelversion: 1.0.27 · läge: ${state.localPreviewMode ? "förhandsgranskning (GitHub Pages)" : "serverbackend"}\n`;
+      } catch (_e) {}
+      out += `\n— FELLOGG (aktiva fel: ${fel.length}) —\n`;
+      out += fel.length
+        ? fel
+            .map((f) => {
+              let l = fmtLogLine(f);
+              if (f.count && Number(f.count) > 1) l += `  | förekomster: ${f.count}`;
+              return l;
+            })
+            .join("\n")
+        : "Inga aktiva fel ✓";
+      out += `\n\n— APPLOGG (${app.length} poster) —\n`;
+      out += app.length ? app.map(fmtLogLine).join("\n") : "Apploggen är tom.";
+      out += `\n\n— ARKIV (${ark.length} filer, raderas efter 7 dagar) —\n`;
+      out += ark.length
+        ? ark
+            .map((a) => (typeof a === "string" ? a : a.filename || a.name || JSON.stringify(a)))
+            .join("\n")
+        : "Inga arkivfiler ännu.";
+      out += "\n=== SLUT PÅ LOGGDUMP ===";
+      return out;
+    };
+    const copyAllLogsBtn = document.getElementById("adm-copy-all-logs-btn");
+    if (copyAllLogsBtn) {
+      copyAllLogsBtn.addEventListener("click", async () => {
+        const ok = await copyTextToClipboard(buildLogDump());
+        showToast(ok ? "📋 Alla loggar kopierade till urklipp — klistra in (Ctrl+V) i mejlet till support!" : "Kunde inte kopiera — markera loggtexten manuellt.", !ok);
+      });
+    }
+    const copyFellogBtn = document.getElementById("adm-copy-fellog-btn");
+    if (copyFellogBtn) {
+      copyFellogBtn.addEventListener("click", async () => {
+        const fel = state.fellog || [];
+        const text = fel.length ? fel.map(fmtLogLine).join("\n") : "Inga aktiva fel ✓";
+        const ok = await copyTextToClipboard(`BACKSTAGE WHEELS · FELLOGG (${fel.length} aktiva)\n${text}`);
+        showToast(ok ? "📋 Felloggen kopierad!" : "Kunde inte kopiera.", !ok);
+      });
+    }
+
     const clearLogsBtn = document.getElementById("adm-clear-logs-btn");
     if (clearLogsBtn) {
       clearLogsBtn.addEventListener("click", async () => {
