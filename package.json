@@ -1,11 +1,12 @@
 {
   "name": "backstage-wheels",
-  "version": "1.0.27",
+  "version": "1.0.28",
   "private": true,
   "description": "Backstage Wheels – Hummer H2 Limousine hemsida & gömd kontrollpanel",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node watchdog.js",
+    "server": "node server.js"
   },
   "engines": {
     "node": ">=18.0.0"

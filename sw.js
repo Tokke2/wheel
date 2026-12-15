@@ -2,7 +2,7 @@
  * BACKSTAGE WHEELS — LÄTTVIKTIG PWA SERVICE WORKER (sw.js)
  */
 
-const CACHE_NAME = "backstage-wheels-pwa-v38";
+const CACHE_NAME = "backstage-wheels-pwa-v39";
 const CORE_ASSETS = [
   "./",
   "./index.html",

@@ -927,6 +927,41 @@ process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
 process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 
 // ----------------------------------------------------------------------------
+// AUTO-OMSTART VID UPPDATERING (hård regel): övervakar versionfilerna.
+// Ändras package.json-versionen eller sw.js-cachen (ny deploy) avslutar
+// servern snyggt — bevakningen (watchdog.js) startar den nya versionen
+// automatiskt inom 2 sekunder.
+// ----------------------------------------------------------------------------
+function readBootVersions() {
+  let pkg = "";
+  let sw = "";
+  try {
+    pkg = String(JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version || "");
+  } catch (_e) {}
+  try {
+    sw = String(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8").match(/backstage-wheels-pwa-v\d+/) || "");
+  } catch (_e) {}
+  return `${pkg}|${sw}`;
+}
+const BOOT_VERSION = readBootVersions();
+fs.watchFile(path.join(ROOT, "package.json"), { interval: 4000 }, () => {
+  const now = readBootVersions();
+  if (now !== BOOT_VERSION) {
+    writeDebugLog("INFO", "UPDATE", `Ny version upptäckt (${now}) — automatisk omstart startar den direkt.`);
+    console.log(`[UPDATE] Ny version: ${now} — omstartar...`);
+    gracefulShutdown("UPDATE");
+  }
+});
+fs.watchFile(path.join(ROOT, "sw.js"), { interval: 4000 }, () => {
+  const now = readBootVersions();
+  if (now !== BOOT_VERSION) {
+    writeDebugLog("INFO", "UPDATE", `Ny version upptäckt (${now}) — automatisk omstart startar den direkt.`);
+    console.log(`[UPDATE] Ny version: ${now} — omstartar...`);
+    gracefulShutdown("UPDATE");
+  }
+});
+
+// ----------------------------------------------------------------------------
 // QR-KOD GENERATOR
 // ----------------------------------------------------------------------------
 async function regenerateInstagramQr(igUrl) {
@@ -1681,10 +1716,13 @@ function upsertSubscriberRecord({ email, name, source, interests, preconfirmed }
   return { ok: true, subscriber: sub, alreadyExisted: false };
 }
 
-function broadcastEmailToSubscribers({ kind, subject, title, text, offerPrice, mediaUrl, ctaLabel, ctaHash, siteOrigin }) {
+function broadcastEmailToSubscribers({ kind, subject, title, text, offerPrice, mediaUrl, ctaLabel, ctaHash, siteOrigin, targetFilter = "all", customerSet = new Set() }) {
   const cfg = loadJson(SETTINGS_FILE, {});
   const fromEmail = String(cfg.contactEmail || "bokning@backstagewheels.se").trim();
-  const subscribers = loadJson(SUBSCRIBERS_FILE, []).filter((s) => s && s.active !== false && s.email && s.confirmed !== false); // dubbel opt-in: endast bekräftade (#2)
+  let subscribers = loadJson(SUBSCRIBERS_FILE, []).filter((s) => s && s.active !== false && s.email && s.confirmed !== false); // dubbel opt-in: endast bekräftade (#2)
+  // Målgrupp (#4): kunder (offert/merch-köpare) eller nya (ej köpt ännu)
+  if (targetFilter === "kunder") subscribers = subscribers.filter((s) => customerSet.has(String(s.email || "").toLowerCase()));
+  if (targetFilter === "nya") subscribers = subscribers.filter((s) => !customerSet.has(String(s.email || "").toLowerCase()));
 
   let sentCount = 0;
   const fullMediaUrl =
@@ -2693,6 +2731,18 @@ const server = http.createServer(async (req, res) => {
         }
 
         // 5C) E-postprenumeranter & Kampanjutskick / Festivalförslag (Merförsäljning!)
+        if (act === "make_qr") {
+          // QR till mejlsignaturen: dataURL-PNG av valfri URL (t.ex. webbsidan)
+          const qrUrl = String(body.url || siteOrigin).trim();
+          try {
+            const dataUrl = npmQr && npmQr.toDataURL ? await npmQr.toDataURL(qrUrl, { errorCorrectionLevel: "H", margin: 1, scale: 6, color: { dark: "#0b0c10", light: "#ffffff" } }) : null;
+            sendJson(res, 200, { ok: Boolean(dataUrl), dataUrl, url: qrUrl }, true);
+          } catch (_e) {
+            sendJson(res, 200, { ok: false, error: "QR kunde inte genereras." }, true);
+          }
+          return;
+        }
+
         if (act === "add_subscriber") {
           const r = upsertSubscriberRecord({
             email: body.email,
@@ -2743,6 +2793,14 @@ const server = http.createServer(async (req, res) => {
             sendJson(res, 400, { ok: false, error: "Ange ämnesrad och meddelandetext för kampanjutskicket." }, true);
             return;
           }
+          // MÅLGRUPPSFILTER (#4): "kunder" = har gjort offert/merch-order, "nya" = övriga
+          const target = String(c.target || "all");
+          const customerSet = new Set(
+            [
+              ...loadJson(QUOTES_FILE, []).map((q) => String(q.epost || "").toLowerCase()),
+              ...loadJson(MERCH_ORDERS_FILE, []).map((o) => String(o.email || "").toLowerCase())
+            ].filter((e) => e.includes("@"))
+          );
           const logEntry = broadcastEmailToSubscribers({
             kind: c.kind || "campaign",
             subject: String(c.subject).trim(),
@@ -2752,7 +2810,9 @@ const server = http.createServer(async (req, res) => {
             mediaUrl: String(c.mediaUrl || "").trim(),
             ctaLabel: String(c.ctaLabel || "Boka eller begär offert direkt →").trim(),
             ctaHash: String(c.ctaHash || "#offert").trim(),
-            siteOrigin
+            siteOrigin,
+            targetFilter: target,
+            customerSet
           });
           sendJson(
             res,

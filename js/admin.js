@@ -2200,9 +2200,18 @@
             </div>
           </div>
 
+          <div class="bsw-field">
+            <label title="Kunder = registrerad via offert eller merch-beställning. Nya = prenumeranter som ännu inte köpt. Endast bekräftade prenumeranter får mejl.">Målgrupp för utskicket</label>
+            <select id="camp-target">
+              <option value="all">Alla bekräftade prenumeranter</option>
+              <option value="kunder">Endast kunder (offert/merch tidigare)</option>
+              <option value="nya">Endast nya (ej kunder ännu)</option>
+            </select>
+          </div>
+
           <div>
             <button type="submit" class="bsw-btn bsw-btn-primary">
-              <span>📨 Skicka ut kampanjen till alla ${activeSubs.length} prenumeranter</span>
+              <span>📨 Skicka ut kampanjen</span>
             </button>
           </div>
         </form>
@@ -2664,6 +2673,7 @@
               <option value="partial">Guld: Delvis bokad (Pass kvar!)</option>
               <option value="booked">Röd: Fullbokad hela kvällen</option>
               <option value="free">Grön: Öppen / Bokningsbar</option>
+              <option value="blocked">🔒 Stängt / Semester (ej bokningsbar)</option>
             </select>
           </div>
           <div class="bsw-field">
@@ -2919,6 +2929,10 @@
               <input type="url" id="c-google-rev" value="${esc(s.googleReviewUrl || "")}" placeholder="https://g.page/r/.../review" />
             </div>
             <div class="bsw-field">
+              <label>💬 WhatsApp-nummer (visas som chatt-knapp på hemsidan — tom = knappen dold)</label>
+              <input type="text" id="c-whatsapp" value="${esc(s.whatsappNumber || "")}" placeholder="T.ex. 46701234567 (landskod utan +, inga mellanslag)" />
+            </div>
+            <div class="bsw-field">
               <label>🤖 BW Bot: påminnelse antal timmar före bokning</label>
               <input type="number" id="c-rem-hours" min="1" max="72" value="${esc((s.reminderSettings && s.reminderSettings.hoursBefore) || (s.smsSettings && s.smsSettings.hoursBefore) || 24)}" />
             </div>
@@ -2939,6 +2953,20 @@
             <button type="submit" class="bsw-btn bsw-btn-primary">💾 Spara kontaktuppgifter &amp; logotyp</button>
           </div>
         </form>
+      </div>
+
+      <div class="bsw-form-card" style="margin-bottom:28px;">
+        <span class="bsw-kicker">✍ SIGNATURGENERATOR · GMAIL / OUTLOOK (#3)</span>
+        <h2 style="margin:0 0 8px;font-family:var(--font-display);text-transform:uppercase;">Färdig HTML-mejlsignatur</h2>
+        <p style="color:var(--text-soft);margin:0 0 12px;">
+          Skapar en snygg signatur med logotyp, telefon, e-post och QR-kod (som pekar på webbsidan). Generera → Kopiera → klistra in i Gmail/Outlook-signatureditor. Uppgifterna hämtas från kontaktuppgifterna ovan.
+        </p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <button type="button" id="adm-sig-gen-btn" class="bsw-btn bsw-btn-primary">✍ Generera signatur</button>
+          <button type="button" id="adm-sig-copy-btn" class="bsw-btn bsw-btn-ghost" style="display:none;">📋 Kopiera signatur-HTML</button>
+        </div>
+        <textarea id="adm-sig-html" rows="8" hidden style="width:100%;font-family:monospace;font-size:0.8rem;background:#0e1018;color:var(--text-soft);border:1px solid var(--border-steel);border-radius:8px;padding:12px;"></textarea>
+        <div id="adm-sig-preview" style="margin-top:12px;"></div>
       </div>
 
       <div class="bsw-form-card">
@@ -3902,7 +3930,8 @@
             mediaUrl: document.getElementById("camp-media").value.trim(),
             text: document.getElementById("camp-text").value.trim(),
             ctaLabel: document.getElementById("camp-cta-label").value.trim(),
-            ctaHash: document.getElementById("camp-cta-hash").value
+            ctaHash: document.getElementById("camp-cta-hash").value,
+            target: (document.getElementById("camp-target") || {}).value || "all"
           }
         });
         if (!r.ok) return showToast(r.error || "Kunde inte skicka kampanjen.", true);
@@ -4389,6 +4418,69 @@
       });
     }
 
+    // --- ✍ SIGNATURGENERATOR (#3) ---
+    const sigGenBtn = document.getElementById("adm-sig-gen-btn");
+    const sigArea = document.getElementById("adm-sig-html");
+    const sigCopyBtn = document.getElementById("adm-sig-copy-btn");
+    const sigPreview = document.getElementById("adm-sig-preview");
+    let sigHtmlCurrent = "";
+    if (sigGenBtn) {
+      sigGenBtn.addEventListener("click", async () => {
+        sigGenBtn.disabled = true;
+        sigGenBtn.innerHTML = "<span>⏳ Genererar (QR skapas)...</span>";
+        try {
+          const cfg = state.settings || {};
+          const brand = "BACKSTAGE WHEELS";
+          const phone = cfg.contactPhone || "";
+          const email = cfg.contactEmail || "";
+          const site = location.origin === "null" ? "https://backstagewheels.se" : location.origin;
+          let qrDataUrl = "";
+          try {
+            const rq = await apiPost("make_qr", { url: site });
+            if (rq && rq.ok) qrDataUrl = rq.dataUrl;
+          } catch (_e) {}
+          sigHtmlCurrent = [
+            '<table cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;"><tr>',
+            '<td style="padding-right:16px;border-right:3px solid #f97316;">',
+            cfg.logoUrl ? `<img src="${cfg.logoUrl}" alt="Logotyp" width="96" style="display:block;border-radius:8px;" />` : '<div style="width:96px;height:96px;background:#0e0f14;color:#f97316;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:26px;">BW</div>',
+            "</td>",
+            '<td style="padding-left:16px;">',
+            `<div style="font-size:18px;font-weight:bold;color:#111111;letter-spacing:1px;">${brand}</div>`,
+            '<div style="font-size:12px;color:#555555;margin-top:2px;">Sveriges mäktigaste limousine · Hummer H2 "Legends of Rock"</div>',
+            phone ? `<div style="font-size:13px;margin-top:8px;">📞 <a href="tel:${phone.replace(/\s+/g, "")}" style="color:#ea580c;text-decoration:none;">${phone}</a></div>` : "",
+            email ? `<div style="font-size:13px;margin-top:3px;">✉️ <a href="mailto:${email}" style="color:#ea580c;text-decoration:none;">${email}</a></div>` : "",
+            `<div style="font-size:13px;margin-top:3px;">🌐 <a href="${site}" style="color:#ea580c;text-decoration:none;">${site.replace(/^https?:\/\//, "")}</a></div>`,
+            '<div style="font-size:11px;color:#999999;margin-top:8px;">Boka direkt på webbsidan — QR-koden tar dig dit 👉</div>',
+            "</td>",
+            qrDataUrl ? `<td style="padding-left:16px;"><img src="${qrDataUrl}" alt="QR" width="84" height="84" style="display:block;border-radius:6px;" /></td>` : "",
+            "</tr></table>"
+          ].filter(Boolean).join("");
+          sigArea.value = sigHtmlCurrent;
+          sigArea.hidden = false;
+          sigCopyBtn.style.display = "inline-flex";
+          sigPreview.innerHTML = `<span class="bsw-kicker">FÖRHANDSVISNING</span><div style="background:#f8fafc;padding:18px;border-radius:8px;margin-top:8px;">${sigHtmlCurrent}</div>`;
+          showToast("✍ Signaturen skapad — klicka 'Kopiera signatur-HTML'!");
+        } finally {
+          sigGenBtn.disabled = false;
+          sigGenBtn.innerHTML = "✍ Generera signatur";
+        }
+      });
+    }
+    if (sigCopyBtn) {
+      sigCopyBtn.addEventListener("click", async () => {
+        if (!sigHtmlCurrent) return;
+        try {
+          await navigator.clipboard.writeText(sigHtmlCurrent);
+          showToast("📋 Signatur-HTML kopierad — klistra in i Gmail/Outlook-signatureditor!");
+        } catch (_e) {
+          sigArea.focus();
+          sigArea.select();
+          document.execCommand("copy");
+          showToast("📋 Signatur-HTML kopierad!");
+        }
+      });
+    }
+
     const contactForm = document.getElementById("adm-contact-form");
     if (contactForm) {
       contactForm.addEventListener("submit", async (e) => {
@@ -4399,6 +4491,7 @@
         state.settings.instagramUrl = document.getElementById("c-ig").value.trim();
         state.settings.logoUrl = document.getElementById("c-logo").value.trim();
         state.settings.googleReviewUrl = document.getElementById("c-google-rev").value.trim();
+        state.settings.whatsappNumber = document.getElementById("c-whatsapp").value.trim();
         state.settings.reminderSettings = {
           hoursBefore: Number(document.getElementById("c-rem-hours").value) || 24
         };

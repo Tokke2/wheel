@@ -270,6 +270,21 @@
         .join(isFooter ? " · " : "");
     });
 
+    // WhatsApp-knapp (#9): visas endast när nummer är satt i panelen
+    const waDigits = String(CFG.whatsappNumber || "").replace(/\D/g, "");
+    document.querySelectorAll("[data-cfg-whatsapp]").forEach((el) => {
+      if (!waDigits) {
+        el.hidden = true;
+        return;
+      }
+      el.hidden = false;
+      const link = el.querySelector("a");
+      if (link) {
+        link.href = `https://wa.me/${waDigits}?text=${encodeURIComponent("Hej! Jag är intresserad av limousinen.")}`;
+        link.textContent = el.hasAttribute("data-footer-contact") ? "💬 WhatsApp" : "💬 WhatsApp-chatt";
+      }
+    });
+
     document.querySelectorAll("[data-cfg-phone]").forEach((el) => {
       const isFooter = el.hasAttribute("data-footer-contact");
       const isHeader = el.classList.contains("bsw-header-phone-wrap");
@@ -1372,7 +1387,10 @@
       let stateClass = "is-free";
       let shortTag = "Ledig";
 
-      if (hits.some((h) => h.availability === "booked")) {
+      if (hits.some((h) => h.availability === "blocked")) {
+        stateClass = "is-booked";
+        shortTag = "Stängt";
+      } else if (hits.some((h) => h.availability === "booked")) {
         stateClass = "is-booked";
         shortTag = "Bokad";
       } else if (hits.some((h) => h.kind === "event")) {
@@ -1430,7 +1448,8 @@
       return;
     }
 
-    const fullyBooked = hits.some((h) => h.availability === "booked");
+    const blockedDay = hits.some((h) => h.availability === "blocked");
+    const fullyBooked = blockedDay || hits.some((h) => h.availability === "booked");
     const detailsHtml = hits
       .map(
         (h) => `
@@ -1443,7 +1462,11 @@
       )
       .join("");
 
-    if (fullyBooked) {
+    if (blockedDay) {
+      card.className = "bsw-cal-detail-card is-booked";
+      statusText.innerHTML = `<strong>🔒 Stängt detta datum (semester/underhåll)</strong>${detailsHtml}<p style="margin-top:10px;">Datumet är inte bokningsbart — kontakta oss för andra alternativ.</p>`;
+      bookBtn.hidden = true; // ej bokningsbar (#1)
+    } else if (fullyBooked) {
       card.className = "bsw-cal-detail-card is-booked";
       statusText.innerHTML = `<strong>🔴 Fullbokat datum</strong>${detailsHtml}<p style="margin-top:10px;">Välj gärna en närliggande dag eller hör av dig om väntelista!</p>`;
       bookBtn.hidden = false;
