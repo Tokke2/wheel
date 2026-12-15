@@ -2712,6 +2712,10 @@
       if (!callBanner) return;
       const ch = cfg.callHours || {};
       const days = Array.isArray(ch.days) ? ch.days : [];
+      if (!days.length) {
+        callBanner.hidden = true; // inga samtalstider satta i panelen -> bannern döljs helt
+        return;
+      }
       const start = Number(ch.start) || 8;
       const end = Number(ch.end) || 18;
       const jsDay = new Date().getDay(); // 0=Sön .. 6=Lör

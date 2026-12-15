@@ -1,5 +1,34 @@
 [
   {
+    "id": "ba08f5c7b5db",
+    "ts": "2026-12-15T15:02:25.109Z",
+    "timeSv": "2026-12-15 16:02:25",
+    "level": "INFO",
+    "category": "UPDATE",
+    "message": "Ny version upptäckt (1.0.31|backstage-wheels-pwa-v42) — automatisk omstart startar den direkt.",
+    "details": null
+  },
+  {
+    "id": "8554e4a887bd",
+    "ts": "2026-12-15T15:02:24.805Z",
+    "timeSv": "2026-12-15 16:02:24",
+    "level": "INFO",
+    "category": "SETTINGS",
+    "message": "Webbplatsens inställningar sparades",
+    "details": null
+  },
+  {
+    "id": "572e375fe006",
+    "ts": "2026-12-15T15:02:24.803Z",
+    "timeSv": "2026-12-15 16:02:24",
+    "level": "SECURITY",
+    "category": "ADMIN_LOGIN",
+    "message": "Inloggad i gömda Adminpanelen",
+    "details": {
+      "ip": "127.0.0.1"
+    }
+  },
+  {
     "id": "7cae3bc9c1b9",
     "ts": "2026-12-15T15:00:52.999Z",
     "timeSv": "2026-12-15 16:00:52",

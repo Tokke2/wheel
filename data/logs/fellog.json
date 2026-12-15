@@ -21,11 +21,11 @@
     "details": {
       "ip": "127.0.0.1"
     },
-    "count": 1,
+    "count": 2,
     "firstSeenTs": "2026-12-15T15:00:52.986Z",
     "firstSeenTimeSv": "2026-12-15 16:00:52",
-    "lastSeenTs": "2026-12-15T15:00:52.986Z",
-    "lastSeenTimeSv": "2026-12-15 16:00:52"
+    "lastSeenTs": "2026-12-15T15:02:24.803Z",
+    "lastSeenTimeSv": "2026-12-15 16:02:24"
   },
   {
     "key": "6486000aa7ee",
