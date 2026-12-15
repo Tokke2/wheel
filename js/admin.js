@@ -3308,7 +3308,7 @@
       <div class="bsw-form-card" style="margin-bottom:28px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:6px;">
           <h3 style="margin:0;font-family:var(--font-display);text-transform:uppercase;">🔴 Felloggen — alla aktiva fel (${(state.fellog || []).length})</h3>
-          <small style="color:var(--text-muted);">Arkiv: ${((state.logArchives || []).length)} fil(er) · gårdagens loggar arkiveras &amp; raderas efter 7 dagar · <button type="button" id="adm-run-retention-btn" class="bsw-icon-action-btn" style="padding:2px 8px;">Kör nu</button> · <button type="button" id="adm-copy-fellog-btn" class="bsw-icon-action-btn" style="padding:2px 8px;" title="Kopiera felloggen som text (för felrapport/support)">📋 Kopiera felloggen</button></small>
+          <small style="color:var(--text-muted);">Arkiv: ${((state.logArchives || []).length)} fil(er) · gårdagens loggar arkiveras &amp; raderas efter 7 dagar · <button type="button" id="adm-run-retention-btn" class="bsw-icon-action-btn" style="padding:2px 8px;">Kör nu</button> · <button type="button" id="adm-copy-fellog-btn" class="bsw-icon-action-btn" style="padding:2px 8px;" title="Kopiera felloggen som text — dagens fel först, sedan äldre aktiva (för felrapport/support)">📋 Kopiera felloggen</button></small>
         </div>
         <p style="margin:0 0 12px;color:var(--text-soft);font-size:0.9rem;">
           Ett fel ligger här tills det är åtgärdat — markera det då åtgärdat så försvinner det ur felloggen (händelsen loggas i apploggen).
@@ -3345,7 +3345,7 @@
               <option value="MEDIA" ${state.logFilter === "MEDIA" ? "selected" : ""}>MEDIA</option>
               <option value="INFO" ${state.logFilter === "INFO" ? "selected" : ""}>INFO</option>
             </select>
-            <button type="button" id="adm-copy-all-logs-btn" class="bsw-btn bsw-btn-primary" style="padding:8px 14px;" title="Kopiera ALL loggtext (felloggen + apploggen + arkivförteckning) till urklipp — för enkel felsökning">📋 Kopiera alla loggar</button>
+            <button type="button" id="adm-copy-all-logs-btn" class="bsw-btn bsw-btn-primary" style="padding:8px 14px;" title="Kopiera DAGENS loggtext (felloggen + apploggen för idag + arkivförteckning) till urklipp — för enkel felsökning">📋 Kopiera alla loggar</button>
             <button type="button" id="adm-clear-logs-btn" class="bsw-icon-action-btn">🧹 Rensa logg</button>
           </div>
         </div>
@@ -4589,29 +4589,38 @@
       }
       return line;
     };
+    const todayKey = () => {
+      try {
+        return new Date().toLocaleDateString("sv-SE");
+      } catch (_e) {
+        return new Date().toISOString().slice(0, 10);
+      }
+    };
+    const isToday = (t) => String(t || "").slice(0, 10) === todayKey();
+    const todaysAppLogs = () => (state.debugLogs || []).filter((e) => isToday(e.timeSv || e.ts));
+    const todaysFel = () => (state.fellog || []).filter((f) => isToday(f.lastSeenTimeSv || f.firstSeenTimeSv || ""));
+    const fmtFelWithCount = (f) => {
+      let l = fmtLogLine(f);
+      if (f.count && Number(f.count) > 1) l += `  | förekomster: ${f.count}`;
+      return l;
+    };
     const buildLogDump = () => {
-      const fel = state.fellog || [];
-      const app = state.debugLogs || [];
+      const fel = todaysFel();
+      const app = todaysAppLogs();
       const ark = state.logArchives || [];
+      const felAllt = (state.fellog || []).length;
       let out = "";
       out += "=== BACKSTAGE WHEELS · LOGGDUMP (för felsökning) ===\n";
       out += `Tid: ${nowSv()}\n`;
+      out += `Omfattning: ENDAST dagens loggar (${todayKey()})\n`;
       try {
         out += `Adress: ${location.href}\n`;
         out += `Panelversion: 1.0.27 · läge: ${state.localPreviewMode ? "förhandsgranskning (GitHub Pages)" : "serverbackend"}\n`;
       } catch (_e) {}
-      out += `\n— FELLOGG (aktiva fel: ${fel.length}) —\n`;
-      out += fel.length
-        ? fel
-            .map((f) => {
-              let l = fmtLogLine(f);
-              if (f.count && Number(f.count) > 1) l += `  | förekomster: ${f.count}`;
-              return l;
-            })
-            .join("\n")
-        : "Inga aktiva fel ✓";
-      out += `\n\n— APPLOGG (${app.length} poster) —\n`;
-      out += app.length ? app.map(fmtLogLine).join("\n") : "Apploggen är tom.";
+      out += `\n— FELLOGG IDAG (aktiva fel idag: ${fel.length}${felAllt > fel.length ? ` · +${felAllt - fel.length} äldre aktiva finns` : ""}) —\n`;
+      out += fel.length ? fel.map(fmtFelWithCount).join("\n") : "Inga aktiva fel idag ✓";
+      out += `\n\n— APPLOGG IDAG (${app.length} poster) —\n`;
+      out += app.length ? app.map(fmtLogLine).join("\n") : `Inga loggposter idag (${todayKey()}).`;
       out += `\n\n— ARKIV (${ark.length} filer, raderas efter 7 dagar) —\n`;
       out += ark.length
         ? ark
@@ -4631,9 +4640,13 @@
     const copyFellogBtn = document.getElementById("adm-copy-fellog-btn");
     if (copyFellogBtn) {
       copyFellogBtn.addEventListener("click", async () => {
-        const fel = state.fellog || [];
-        const text = fel.length ? fel.map(fmtLogLine).join("\n") : "Inga aktiva fel ✓";
-        const ok = await copyTextToClipboard(`BACKSTAGE WHEELS · FELLOGG (${fel.length} aktiva)\n${text}`);
+        const alla = state.fellog || [];
+        const dagens = alla.filter((f) => isToday(f.lastSeenTimeSv || f.firstSeenTimeSv || ""));
+        const aldre = alla.filter((f) => !isToday(f.lastSeenTimeSv || f.firstSeenTimeSv || ""));
+        let text = `BACKSTAGE WHEELS · FELLOGG · dagens (${todayKey()})\n`;
+        text += dagens.length ? dagens.map(fmtFelWithCount).join("\n") : "Inga aktiva fel idag ✓";
+        if (aldre.length) text += `\n\n— Äldre aktiva fel (${aldre.length}, uppstod före idag) —\n` + aldre.map(fmtFelWithCount).join("\n");
+        const ok = await copyTextToClipboard(text);
         showToast(ok ? "📋 Felloggen kopierad!" : "Kunde inte kopiera.", !ok);
       });
     }
